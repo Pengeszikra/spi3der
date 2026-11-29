@@ -32,7 +32,7 @@ Emulator controls: **WASD** walk, **R/F** up/down, **arrows** or right-drag look
 
 ## Conventions
 
-- **No npm dependencies** for the pages (Playwright is only the test browser, supplied by the environment). Plain ES modules, no bundler, no build step.
+- **No npm dependencies** for the pages (Playwright is only the test browser, supplied by the environment); the one dependency, `@vercel/blob`, is for the Vercel function `api/store.mjs`. Plain ES modules, no bundler, no build step.
 - Headless WebGL: launch Chromium with `--use-gl=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`.
 - Keep the emulator faithful to the WebXR spec names so code written against it runs on a Quest unchanged; add a test in `tests/smoke.mjs` for every emulator feature.
 - Using 3Draft models: a 3Draft mesh is `{ positions: Vec3[], faces: [{ v, color?, mat? }] }`, y up, faces planar and convex, CCW from outside. The app carries the engine beside it (`engine/<commit>/`, from the sync).

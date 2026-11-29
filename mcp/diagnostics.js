@@ -1,4 +1,4 @@
-// Bounded, privacy-preserving diagnostics for the spi3der MCP App.
+// Bounded, privacy-preserving diagnostics for the spider-paint MCP App.
 // Never log arguments, scene meshes, URLs, tokens or raw exception stacks.
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -34,7 +34,7 @@ function trim() {
 function log(t, e) {
   console.log(JSON.stringify({
     severity: e.phase === 'request_failed' || e.phase === 'widget_error' ? 'ERROR' : 'INFO',
-    component: 'spi3der-mcp',
+    component: 'spider-paint-mcp',
     traceId: t.id,
     phase: e.phase,
     elapsedMs: e.elapsedMs,

@@ -12,13 +12,13 @@ commands, and it reports back with events.
 It loads only the renderer (WebGL2), the scene loading and the story format: about 180–200 kB, **50–60 kB gzipped**,
 instead of the whole editor. The scene files themselves are usually the bigger download.
 
-**Address:** `https://spi3der.cloud.run/player.html` (in the 3Draft repository: `app/player.html`).
+**Address:** `https://spider-paint.vercel.app/player.html` (in the 3Draft repository: `app/player.html`).
 
 ## Embedding
 
 ```html
 <iframe
-  src="https://spi3der.cloud.run/player.html?scene=https://pengeszikra.github.io/3draft-models/lark-4.3draft&bg=transparent&spin=20"
+  src="https://spider-paint.vercel.app/player.html?scene=models/lark-4.scene.json&bg=transparent&spin=20"
   style="width: 640px; height: 400px; border: 0; background: transparent"
   allowtransparency="true"
   title="LARK-4"></iframe>
@@ -29,22 +29,19 @@ A transparent background works when the iframe itself has no background (as abov
 
 ### Where scenes come from
 
-- the site's own models: `models/globe.3draft`, `models/deepsky.3draft`;
-- the shared model library, 3draft-models: `https://pengeszikra.github.io/3draft-models/lark-4.3draft`, `https://pengeszikra.github.io/3draft-models/bridge.3draft`, `https://pengeszikra.github.io/3draft-models/lark-4-story.3draft`, … (its `index.json` lists them all);
+- the Spider site's own models: `models/lark-4.scene.json`, `models/bridge.scene.json`, `models/lark-4.build.json`, …;
+- the online store: `scene=/api/store?name=<name>` (a scene saved with ☁ in Spider Paint);
 - any other address that allows cross-origin reading (CORS), e.g. a raw GitHub file
   (`https://raw.githubusercontent.com/<user>/<repo>/main/x.scene.json`).
 
 A relative address is relative to the player page.
-
-Without `scene`, the player reads a packed story or scene from its own fragment: `player.html#story=<…>` (MCP
-`build_story`'s `player_url`) or `player.html#scene=<…>` (a `build_model` link's fragment), deflate-raw + base64url.
 
 ## URL parameters
 
 | Parameter | Default | Meaning |
 |---|---|---|
 | `scene` (or `src`) | — | the scene (`.3draft`, or an older `.scene.json`) or story (`.build.json`) to load |
-| `bg` | `transparent` (or the story's own `presentation.background`) | `transparent`, or a colour: `1a1a2e`, `#1a1a2e`, `fff`; given, it wins over the story's |
+| `bg` | `transparent` | `transparent`, or a colour: `1a1a2e`, `#1a1a2e`, `fff` |
 | `spin` | `20` | the turntable's speed, degrees per second; `0` stands still, negative turns the other way |
 | `yaw` | `30` | the turntable's starting angle round the vertical, degrees |
 | `pitch` | `20` | how far the camera looks down on the model, degrees (−89 … 89) |
@@ -66,7 +63,7 @@ your own comes back with the answer.
 const player = document.querySelector('iframe').contentWindow;
 const send = (cmd, extra = {}) => player.postMessage({ target: 'spider-player', cmd, ...extra }, '*');
 
-send('load', { url: 'https://pengeszikra.github.io/3draft-models/bridge.3draft' });
+send('load', { url: 'models/bridge.scene.json' });
 send('spin', { value: 45 });
 send('background', { value: '#101820' });
 send('seek', { t: 12000, id: 'jump-1' });
