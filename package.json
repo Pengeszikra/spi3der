@@ -1,6 +1,6 @@
 {
   "name": "spi3der",
-  "version": "26.11.26001",
+  "version": "26.11.29001",
   "description": "Browser-native 3D scene building, WebXR and ViRtuSH, based on 3Draft",
   "brand": {
     "repo": "Pengeszikra/spi3der",
@@ -16,9 +16,9 @@
       "scripts/bootstrap-from-five-percent.mjs"
     ],
     "share": [
-      "models/spider-build-v2.mjs",
-      "models/spider-build-v2.md",
-      "models/spider-build-v2.schema.json"
+      "src/spider-build/spider-build-v2.mjs",
+      "src/spider-build/spider-build-v2.md",
+      "src/spider-build/spider-build-v2.schema.json"
     ]
   },
   "license": "MIT",
@@ -75,9 +75,6 @@
     "LICENSE",
     "TRANSFER.md"
   ],
-  "dependencies": {
-    "@vercel/blob": "^2.3.0"
-  },
   "engines": {
     "node": ">=18"
   }

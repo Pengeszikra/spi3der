@@ -1,23 +1,17 @@
 {
   "format": "models-index",
-  "version": 1,
+  "version": 2,
+  "about": "This project's own models: the globe (the basic test scene) and the deep sky (the universe to try). Every other model comes from the shared library, https://github.com/Pengeszikra/3draft-models (served at https://pengeszikra.github.io/3draft-models/).",
   "scenes": [
     {
       "value": "globe",
-      "label": "Globe"
+      "label": "Globe",
+      "file": "globe.3draft"
     },
     {
       "value": "deepsky",
-      "label": "Deep Sky (1000 galaxies, 400 black holes, 3000 stars)"
-    },
-    {
-      "value": "game:lark",
-      "label": "Fifth Percent VR (LARK + Deep Sky)",
-      "group": "VR"
-    },
-    {
-      "value": "story:lark-4",
-      "label": "Story: LARK–4C lander build (746 steps)"
+      "label": "Deep Sky (1000 galaxies, 400 black holes, 3000 stars)",
+      "file": "deepsky.3draft"
     }
   ],
   "menu": [
@@ -26,11 +20,8 @@
     "deepsky"
   ],
   "offline": [
-    "globe.scene.json",
-    "deepsky.scene.json",
-    "deepsky-lark.scene.json",
-    "lark-4.scene.json",
-    "lark.game.json",
-    "lark-4.build.json"
-  ]
+    "globe.3draft",
+    "deepsky.3draft"
+  ],
+  "library": "https://pengeszikra.github.io/3draft-models/"
 }

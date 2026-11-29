@@ -39,7 +39,7 @@ if(updated===s2)throw new Error('Phone scene list changed');
 writeFileSync('index.html',updated);
 // New cache namespace, and only existing assets in the offline shell.
 let sw=readFileSync('sw.js','utf8').replace(/const CACHE = 'five-percent-[^']+';/,"const CACHE = 'spi3der-v1';");
-sw=sw.replace(/const SHELL = \[[^\]]*\];/,`const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'help.md', 'sky.html', 'sky.md', 'models/globe.scene.json', 'models/deepsky.scene.json', 'models/deepsky-lark.scene.json', 'models/lark-4.scene.json', 'models/lark.game.json', 'models/spider-build-v2.mjs'];`);
+sw=sw.replace(/const SHELL = \[[^\]]*\];/,`const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'help.md', 'sky.html', 'sky.md', 'models/globe.scene.json', 'models/deepsky.scene.json', 'models/deepsky-lark.scene.json', 'models/lark-4.scene.json', 'models/lark.game.json', 'src/spider-build/spider-build-v2.mjs'];`);
 writeFileSync('sw.js',sw);
 // Package name and PWA branding; no bundler/transpiler.
 const manifest=JSON.parse(readFileSync('manifest.webmanifest','utf8'));
