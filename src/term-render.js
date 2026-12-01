@@ -1,9 +1,9 @@
 // A 3D view in a terminal: the mesh drawn into a pixel grid two pixels a character cell high (the upper half block ▀ with a
 // fore- and a background colour), 24-bit ANSI colours, a depth buffer, one colour a face with a simple light (a key light
 // from the upper left of the eye, a little ambient). Pure: no node, no DOM; bin/spider-term.mjs runs it in a terminal.
-import { makeCamera, orbit, project } from '../engine/45789c908f86/camera.js';
-import { bounds } from '../engine/45789c908f86/mesh.js';
-import { surfaceOf } from '../engine/45789c908f86/material.js';
+import { makeCamera, orbit, project } from '../engine/42d8bbd1bf71/camera.js';
+import { bounds } from '../engine/42d8bbd1bf71/mesh.js';
+import { surfaceOf } from '../engine/42d8bbd1bf71/material.js';
 
 const rgb = (hex) => {
   const h = String(hex).replace('#', '');
