@@ -6,7 +6,7 @@ import { bundleBrowserModel } from './workshop-browser-model.js';
 import { nativeInlineHTML } from './workshop-native-inline.js';
 import { WORKSHOP_TOOLS } from './workshop-tools.js';
 
-export const APP_ORIGIN = 'https://spi3der-521058723980.europe-west1.run.app';
+export const APP_ORIGIN = 'https://spi3der-l7b54j2m3a-ew.a.run.app';
 const template = String.raw`
 <!doctype html>
 <html lang="en">

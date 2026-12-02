@@ -1,6 +1,6 @@
 // (from 3Draft 8fa6688; spi3der's own since: the engine itself comes from 3Draft, in mcp/engine)
 // The public, stateless MCP server: JSON-RPC 2.0 over Streamable HTTP (a POST with one message, a JSON answer; no server-sent
-// stream, no session). Deployed as a serverless function (spi3der: api/mcp.mjs -> https://spi3der-521058723980.europe-west1.run.app/mcp),
+// stream, no session). Deployed as a serverless function (spi3der: api/mcp.mjs -> https://spi3der-l7b54j2m3a-ew.a.run.app/mcp),
 // so it keeps nothing between calls and cannot steer anyone's browser. Instead every tool that makes something returns an
 // `open_url`: the viewer with the scene packed into the URL's #fragment (deflate-raw, base64url), so the link opens exactly what
 // was made, and nothing is stored anywhere. build_model continues from such a link (`from`).

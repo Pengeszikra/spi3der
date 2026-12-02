@@ -1,5 +1,5 @@
 // Package the REAL spi3der editor (index.html + its 3Draft engine) as one self-contained HTML document,
-// so an MCP App host that does not allow a nested frame to https://spi3der-521058723980.europe-west1.run.app (Claude) can still run
+// so an MCP App host that does not allow a nested frame to https://spi3der-l7b54j2m3a-ew.a.run.app (Claude) can still run
 // the native editor: the widget loads this document into its child frame with srcdoc.
 // This is a packaging step at resource-build time in Node, in the style of workshop-browser-model.js:
 // every module gets its own lexical scope, no bundler, no network, no eval. The editor source is unchanged;

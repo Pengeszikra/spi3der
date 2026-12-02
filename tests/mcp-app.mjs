@@ -43,7 +43,7 @@ const oldV6=await call(305,'resources/read',{uri:'ui://spi3der/workshop-v6.html'
 assert.equal(oldV6.result.contents[0].uri,'ui://spi3der/workshop-v6.html');
 const oldV7=await call(3031,'resources/read',{uri:'ui://spi3der/workshop-v7.html'});
 assert.equal(oldV7.result.contents[0].uri,'ui://spi3der/workshop-v7.html');
-assert.deepEqual(resource.result.contents[0]._meta.ui.csp.frameDomains,['https://spi3der-521058723980.europe-west1.run.app']);
+assert.deepEqual(resource.result.contents[0]._meta.ui.csp.frameDomains,['https://spi3der-l7b54j2m3a-ew.a.run.app']);
 assert.match(widgetHTML, /method,params\},'\*'\)/);
 assert.ok(widgetHTML.includes("bridgeSend('ui/initialize'"), 'browser must initialize MCP Apps UI bridge');
 assert.ok(widgetHTML.includes("bridgeSend('ui/notifications/initialized')"), 'browser must acknowledge host handshake');
@@ -55,7 +55,7 @@ assert.ok(widgetHTML.includes('WorkshopModel'));
 assert.ok(widgetHTML.includes('const createScene'), 'canonical 3Draft core is bundled into widget');
 assert.ok(widgetHTML.includes('const __native_m'), 'browser modules have self-contained lexical scopes');
 assert.ok(widgetHTML.includes('id="native"'), 'embed the actual spi3der application');
-assert.ok(widgetHTML.includes('https://spi3der-521058723980.europe-west1.run.app'), 'use original spi3der editor');
+assert.ok(widgetHTML.includes('https://spi3der-l7b54j2m3a-ew.a.run.app'), 'use original spi3der editor');
 assert.ok(widgetHTML.includes('new CompressionStream('), 'scene links use native deflate-raw codec');
 assert.ok(!widgetHTML.includes('id="ui-toggle"'), 'no separate miniature toolbar');
 assert.ok(!widgetHTML.includes('class WorkshopView'), 'no duplicate WebGL viewer in the MCP widget');
@@ -108,7 +108,7 @@ assert.equal(reopenedToken.result.structuredContent.steps.length,1);
 assert.equal(reopenedToken.result.structuredContent.requestedSteps,0);
 const exportedScene=new WorkshopModel();
 assert.deepEqual(exportedScene.replay([cubeStep]).filter(x=>x.error),[]);
-const sceneLink='https://spi3der-521058723980.europe-west1.run.app/#scene='+
+const sceneLink='https://spi3der-l7b54j2m3a-ew.a.run.app/#scene='+
   deflateRawSync(Buffer.from(JSON.stringify(exportedScene.data()))).toString('base64url');
 const reopenedScene=await call(407,'tools/call',{name:'open_workshop',arguments:{from:sceneLink}});
 assert.ok(!reopenedScene.result.isError,'build_model #scene link should reopen without steps');

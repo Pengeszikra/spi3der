@@ -2,7 +2,7 @@
   "mcpServers": {
     "spi3der": {
       "type": "http",
-      "url": "https://spi3der-521058723980.europe-west1.run.app/mcp"
+      "url": "https://spi3der-l7b54j2m3a-ew.a.run.app/mcp"
     }
   }
 }

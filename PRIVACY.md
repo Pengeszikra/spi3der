@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-24
 
-This policy covers the spi3der Claude plugin, its hosted MCP server (`https://spi3der-521058723980.europe-west1.run.app/mcp`) and the spi3der editor that the plugin opens inline in a conversation. spi3der is an open-source hobby project by Péter Vívó; the source is at https://github.com/Pengeszikra/spi3der.
+This policy covers the spi3der Claude plugin, its hosted MCP server (`https://spi3der-l7b54j2m3a-ew.a.run.app/mcp`) and the spi3der editor that the plugin opens inline in a conversation. spi3der is an open-source hobby project by Péter Vívó; the source is at https://github.com/Pengeszikra/spi3der.
 
 ## What the server receives
 
