@@ -3,7 +3,7 @@
   "mcpServers": {
     "spi3der": {
       "type": "streamable-http",
-      "url": "https://spi3der.cloud.run/mcp",
+      "url": "https://spider-paint-521058723980.europe-west1.run.app/mcp",
       "extensions": {
         "com.openai": {
           "auth": {
