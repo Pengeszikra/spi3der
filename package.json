@@ -1,15 +1,49 @@
 {
   "name": "spi3der",
-  "version": "0.1.0",
+  "version": "26.12.2001",
   "description": "Browser-native 3D scene building, WebXR and ViRtuSH, based on 3Draft",
-  "license": "UNLICENSED",
+  "brand": {
+    "repo": "Pengeszikra/spi3der",
+    "branch": "main",
+    "site": "https://spider-paint-521058723980.europe-west1.run.app",
+    "mcp": "https://spider-paint-521058723980.europe-west1.run.app/mcp",
+    "own": [
+      "models/",
+      "docs/",
+      ".github/",
+      "APP.md",
+      "scripts/from-spider.mjs",
+      "scripts/bootstrap-from-five-percent.mjs"
+    ],
+    "share": [
+      "src/spider-build/spider-build-v2.mjs",
+      "src/spider-build/spider-build-v2.md",
+      "src/spider-build/spider-build-v2.schema.json"
+    ]
+  },
+  "license": "MIT",
   "type": "module",
   "bin": {
-    "spi3der": "./bin/spi3der.mjs"
+    "spi3der": "./bin/spi3der.mjs",
+    "spi3der-workshop-mcp": "./bin/workshop-mcp.mjs",
+    "spi3der-term": "./bin/spider-term.mjs",
+    "spider-md": "./bin/spider-md.mjs"
   },
   "scripts": {
     "start": "node bin/spi3der.mjs",
-    "test": "node tests/math.mjs && node tests/smoke.mjs"
+    "term": "node bin/spider-term.mjs",
+    "docs": "node scripts/docs-page.mjs",
+    "test": "node tests/math.mjs && node tests/smoke.mjs && node tests/instance.mjs && node tests/materials.mjs && node tests/svg-export.mjs && node tests/state.mjs && node tests/term.mjs && node vscode/test.mjs && node tests/md.mjs",
+    "test:all": "node scripts/test-all.mjs",
+    "bump": "node scripts/bump.mjs",
+    "workshop": "node bin/workshop.mjs",
+    "test:workshop": "node tests/workshop.mjs",
+    "mcp:workshop": "node bin/workshop-mcp.mjs",
+    "test:mcp-app": "node tests/mcp-app.mjs",
+    "release": "node scripts/release.mjs",
+    "prepublishOnly": "node scripts/check-publish.mjs",
+    "transfer": "node scripts/transfer.mjs",
+    "brand": "node scripts/transfer.mjs --brand"
   },
   "files": [
     "api/",
@@ -27,7 +61,7 @@
     "xr-test.html",
     "xr-compare.html",
     "sky.md",
-    "help.md",
+    "help",
     "PLAYER.md",
     "APP.md",
     "MCP.md",
@@ -36,7 +70,11 @@
     "sw.js",
     "Dockerfile",
     "nginx.conf",
-    "README.md"
+    "README.md",
+    "workshop.html",
+    "LICENSE",
+    "TRANSFER.md",
+    "help.md"
   ],
   "dependencies": {
     "@vercel/blob": "^2.3.0"
