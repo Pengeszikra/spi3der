@@ -2,7 +2,7 @@
 // The help/ folder as one web page: every section of help/index.md, rendered by src/md (the same code as the help
 // panel and the terminal), with a side menu. Used by the Tüskék és Gyökerek site (its spider-docs page).
 //
-//   node scripts/docs-page.mjs [--template page.html] [--out file.html] [--base https://spider-paint-521058723980.europe-west1.run.app/]
+//   node scripts/docs-page.mjs [--template page.html] [--out file.html] [--base https://spi3der-521058723980.europe-west1.run.app/]
 //
 // --template: an HTML page with <!--spider-docs:css-->, <!--spider-docs:nav-->, <!--spider-docs:body--> and
 // <!--spider-docs:stamp--> in it (the site's header and footer around them). Without it: a plain standalone page.
@@ -20,7 +20,7 @@ const opt = (name, def) => {
   const k = args.indexOf(name);
   return k >= 0 ? args[k + 1] : def;
 };
-const base = opt('--base', 'https://spider-paint-521058723980.europe-west1.run.app/').replace(/\/?$/, '/');
+const base = opt('--base', 'https://spi3der-521058723980.europe-west1.run.app/').replace(/\/?$/, '/');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const stem = (file) => file.replace(/\.md$/, '');
 

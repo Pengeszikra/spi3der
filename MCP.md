@@ -4,9 +4,9 @@ This file is for the AI (and the person setting it up). spi3der carries an MCP s
 
 ## Public endpoint (Gemini, ChatGPT, any web MCP client)
 
-**`https://spider-paint-521058723980.europe-west1.run.app/mcp`** is a public Streamable HTTP MCP server: no install, no sign-in (choose "no authentication" where a client asks). It is `api/mcp.mjs`, a Vercel function around `mcp/http.js`, and it is stateless: it writes no files and cannot steer an open viewer, so every result carries an `open_url` link that opens the scene in spi3der.
+**`https://spi3der-521058723980.europe-west1.run.app/mcp`** is a public Streamable HTTP MCP server: no install, no sign-in (choose "no authentication" where a client asks). It is `api/mcp.mjs`, a Vercel function around `mcp/http.js`, and it is stateless: it writes no files and cannot steer an open viewer, so every result carries an `open_url` link that opens the scene in spi3der.
 
-- **Gemini:** Customize → Connectors → **+ Custom** → MCP Server URL: `https://spider-paint-521058723980.europe-west1.run.app/mcp` → Next.
+- **Gemini:** Customize → Connectors → **+ Custom** → MCP Server URL: `https://spi3der-521058723980.europe-west1.run.app/mcp` → Next.
 - **ChatGPT:** Settings → Apps / Connectors → create a custom connector (developer mode) with the same URL, authentication: none.
 - **Claude:** Settings → Connectors → Add custom connector, same URL.
 
@@ -149,7 +149,7 @@ A 91-brick pyramid taken apart from the top (frames mode, ~116 000 characters of
 ```json
 { "tool": "add_box", "arguments": { "name": "poster", "size": [1.6, 0.9, 0.04], "at": [0, 1.4, 0], "color": "#202020" } }
 { "tool": "get_mesh", "arguments": { "name": "poster" } }
-{ "tool": "set_screen", "arguments": { "name": "poster", "face": 0, "image": "https://spider-paint-521058723980.europe-west1.run.app/media/spider-web.png" } }
+{ "tool": "set_screen", "arguments": { "name": "poster", "face": 0, "image": "https://spi3der-521058723980.europe-west1.run.app/media/spider-web.png" } }
 ```
 
 ### Steering the viewer

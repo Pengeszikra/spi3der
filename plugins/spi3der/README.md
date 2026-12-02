@@ -1,6 +1,6 @@
 # spi3der — Claude plugin
 
-Packages the remote spi3der MCP server (`https://spider-paint-521058723980.europe-west1.run.app/mcp`, no authentication) together with a skill that teaches Claude the shared-workshop workflow: `open_workshop` → `workshop_state` → `workshop_edit` on the same inline editor.
+Packages the remote spi3der MCP server (`https://spi3der-521058723980.europe-west1.run.app/mcp`, no authentication) together with a skill that teaches Claude the shared-workshop workflow: `open_workshop` → `workshop_state` → `workshop_edit` on the same inline editor.
 
 ## Install
 
