@@ -5,8 +5,8 @@
   "brand": {
     "repo": "Pengeszikra/spi3der",
     "branch": "main",
-    "site": "https://spider-paint-521058723980.europe-west1.run.app",
-    "mcp": "https://spider-paint-521058723980.europe-west1.run.app/mcp",
+    "site": "https://spi3der-521058723980.europe-west1.run.app",
+    "mcp": "https://spi3der-521058723980.europe-west1.run.app/mcp",
     "own": [
       "models/",
       "docs/",
