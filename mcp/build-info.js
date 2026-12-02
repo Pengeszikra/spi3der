@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const parts = String(pkg.version).split('.').map(Number);
 if (parts.length !== 3 || parts.some(n => !Number.isInteger(n) || n < 0)) {
-  throw Error('Invalid spider-paint package version');
+  throw Error('Invalid spi3der package version');
 }
 const [year, month, dayBuild] = parts;
 const pad = (value, width) => String(value).padStart(width, '0');

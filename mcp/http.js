@@ -1,6 +1,6 @@
-// (from 3Draft 8fa6688; spider-paint's own since: the engine itself comes from 3Draft, in mcp/engine)
+// (from 3Draft 8fa6688; spi3der's own since: the engine itself comes from 3Draft, in mcp/engine)
 // The public, stateless MCP server: JSON-RPC 2.0 over Streamable HTTP (a POST with one message, a JSON answer; no server-sent
-// stream, no session). Deployed as a serverless function (spider-paint: api/mcp.mjs -> https://spider-paint.vercel.app/api/mcp),
+// stream, no session). Deployed as a serverless function (spi3der: api/mcp.mjs -> https://spider-paint-521058723980.europe-west1.run.app/mcp),
 // so it keeps nothing between calls and cannot steer anyone's browser. Instead every tool that makes something returns an
 // `open_url`: the viewer with the scene packed into the URL's #fragment (deflate-raw, base64url), so the link opens exactly what
 // was made, and nothing is stored anywhere. build_model continues from such a link (`from`).
@@ -16,12 +16,15 @@ import { skyScene, SKY_TYPES, version } from './engine/index.js';
 export const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_URL = 200000; // characters: longer links are refused (browsers and chat apps cut them)
 
+// The asset library (mcp/assets.js, src/import/) is an optional part: without it no import_asset step, and no word of it.
+const HAS_ASSETS = await import('./assets.js').then(() => true, () => false);
 const INSTRUCTIONS = [
-  'spider-paint is a no-install 3D viewer in the browser (3Draft engine): a modeller, and a first-person universe browser with real-scale stars, planets, exoplanets, black holes and galaxies.',
+  'spi3der is a no-install 3D viewer in the browser (3Draft engine): a modeller, and a first-person universe browser with real-scale stars, planets, exoplanets, black holes and galaxies.',
   'This server keeps no state and cannot reach the user\'s browser: every tool that makes something returns open_url, a link that opens the viewer with exactly that scene. Give the user the link.',
   'Models: build_model takes a list of steps (add_box, add_extrusion, add_mesh, transform, instance, extrude_face, move_vertices, boolean, recolor, remove...) and runs them in order, returns a render (SVG text) and the link; continue with from: <the last open_url>. Y is up, the ground is y = 0, faces counter-clockwise seen from outside.',
   'Repeated things (trees, rocks, posts, needle rings): model ONE, group it if it has parts, then place many copies in one step with instance { name, source, copies: [{ at, scale, rotate_y, color }] } instead of sending the same mesh again; copies with a uniform scale and no rotate_z are stored once as a prototype, so the link stays small. Per-face colors replace separate cap objects (colour the top faces of a mountain white).',
   'Space: sky_scene makes a scene from a sky catalogue (format 3draft-sky: stars, planets, moons, exoplanets, black holes, galaxies in astronomers\' units; read sky_guide first). find searches the bundled deep sky (the Solar System, 3000 stars, 500 exoplanets, 400 black holes, 1000 galaxies) and links straight to an object. examples lists the bundled scenes.',
+  ...(HAS_ASSETS ? ['Free models: search_assets finds low-poly CC0 models (Kenney, KayKit, 3DAssets.dev, Grab3D) and Protein Data Bank molecules; an import_asset step among the build_model / open_workshop steps places one (its foot at `at`), the same model again becomes an instance copy. Model what the libraries lack yourself.'] : []),
 ].join(' ');
 
 const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -86,14 +89,19 @@ export const EXAMPLES = [
 export const publicTools = () => [
   {
     name: 'build_model',
-    description: `Build a 3D model: runs the steps in order in a fresh scene (or continuing the scene of a previous open_url, given as from) and returns each step's result, a render (SVG text: a 2x2 sheet of front, side, top and perspective by default) and open_url, a link that opens the model in the spider-paint viewer. Steps: { tool, args }, tool one of ${MODEL_TOOLS.join(', ')}. add_box { name, size: [x, y, z], at: [x, y, z] (the box's middle), mat | color }, add_extrusion { name, polygon: [[x, z]...] (a convex floor outline), height, y (its bottom), mat | color }, add_mesh { name, positions, faces: [{ v: [i...], mat | color }], mat }, add_character { name, preset: scientist | mechanic | crew | astronaut, seed, spec, pose: stand | sit | walk, at: [x, y, z] (its feet), yaw (degrees, 0 faces +z), onto } (a figure from the character builder, about 1.7 m tall), transform { name, scale, rotate_x, rotate_z, rotate_y (degrees), pivot, move: [dx, dy, dz] }, instance { name, source, at (the copy's foot), scale, rotate_x, rotate_y, rotate_z, mat, mats: { "old material": "new" }, color, colors: { "#old": "#new" }, copies: [{ name?, at, scale, rotate_y, mat, mats, color... }] } (model one tree / needle ring / rock, then place many copies in one step; unedited copies are stored once as a prototype, so the link stays small), place_on { name, onto, at: [x, z] | point (+ normal) | from + dir, align: up | normal, turn, gap } (like the viewer's G G: puts the object's foot, the middle of its bottom, onto the surface found straight down at [x, z], or along the ray; align normal turns its up to the surface), extrude_face { name, face, distance }, move_vertices { name, vertices, by }, boolean { op: union | subtract | intersect, a, b, name }, recolor { name, mat | color, face }, material { name, like, color, metal, rough, alpha (glass), emit (glow), soft } (make or change a palette material; built in: plaster, sand, wood, dark-wood, concrete, slate, grass, brick, steel, gold, glass, copper, ruby-glass, lacquer-blue, lamp). Surfaces: mat names a palette material, so metal, glass and glow come with it; color is a plain colour, remove { name }, list (bounds of every object), pick { x, y, view } (what is at a pixel of the render: object, point, normal, distance), sense { x, y, view | from, dir, exclude, include } (the cursor's feel along a ray from the camera: the first surface and every hit behind it, with distances and whether the ray enters or leaves), sensing { ignore, sense, only, reset } (which objects sense, pick and place_on feel: ignore a wall to place behind it, a box to place into it). place_on also takes a pixel { x, y, view } and exclude / include. group { name, objects, rename } / ungroup { name } (objects that move as one), connect { type: glue | pivot | hinge | rail | spring, a (holds), b (held), at, at_b, contact, edge: [i, j] of b | axis, path, slider, limit, limits: { x, y, z }, rest_length, stiffness, damping, ends, spring_object } (the basic mechanics: a carries b; b moves only as the joint allows), disconnect { name }, joints (their state: angle, position, length), move_joint { name, angle | angles | position } (turn a hinge or pivot, slide a rail, inside the limits). Y is up, the ground is y = 0, faces counter-clockwise seen from outside. A step that fails is reported and the rest still run. Look at the render, then fix with another call (from: the last open_url).`,
+    description: `Build a 3D model: runs the steps in order in a fresh scene (or continuing the scene of a previous open_url, given as from) and returns each step's result, a render (SVG text: a 2x2 sheet of front, side, top and perspective by default) and open_url, a link that opens the model in the spi3der viewer. Steps: { tool, args }, tool one of ${MODEL_TOOLS.join(', ')}. add_box { name, size: [x, y, z], at: [x, y, z] (the box's middle), mat | color }, add_extrusion { name, polygon: [[x, z]...] (a convex floor outline), height, y (its bottom), mat | color }, add_mesh { name, positions, faces: [{ v: [i...], mat | color }], mat }, add_character { name, preset: scientist | mechanic | crew | astronaut, seed, spec, pose: stand | sit | walk, at: [x, y, z] (its feet), yaw (degrees, 0 faces +z), onto } (a figure from the character builder, about 1.7 m tall), transform { name, scale, rotate_x, rotate_z, rotate_y (degrees), pivot, move: [dx, dy, dz] }, instance { name, source, at (the copy's foot), scale, rotate_x, rotate_y, rotate_z, mat, mats: { "old material": "new" }, color, colors: { "#old": "#new" }, copies: [{ name?, at, scale, rotate_y, mat, mats, color... }] } (model one tree / needle ring / rock, then place many copies in one step; unedited copies are stored once as a prototype, so the link stays small), place_on { name, onto, at: [x, z] | point (+ normal) | from + dir, align: up | normal, turn, gap } (like the viewer's G G: puts the object's foot, the middle of its bottom, onto the surface found straight down at [x, z], or along the ray; align normal turns its up to the surface), extrude_face { name, face, distance }, move_vertices { name, vertices, by }, boolean { op: union | subtract | intersect, a, b, name }, recolor { name, mat | color, face }, material { name, like, color, metal, rough, alpha (glass), emit (glow), soft } (make or change a palette material; built in: plaster, sand, wood, dark-wood, concrete, slate, grass, brick, steel, gold, glass, copper, ruby-glass, lacquer-blue, lamp). Surfaces: mat names a palette material, so metal, glass and glow come with it; color is a plain colour, remove { name }, list (bounds of every object), pick { x, y, view } (what is at a pixel of the render: object, point, normal, distance), sense { x, y, view | from, dir, exclude, include } (the cursor's feel along a ray from the camera: the first surface and every hit behind it, with distances and whether the ray enters or leaves), sensing { ignore, sense, only, reset } (which objects sense, pick and place_on feel: ignore a wall to place behind it, a box to place into it). place_on also takes a pixel { x, y, view } and exclude / include. group { name, objects, rename } / ungroup { name } (objects that move as one), connect { type: glue | pivot | hinge | rail | spring, a (holds), b (held), at, at_b, contact, edge: [i, j] of b | axis, path, slider, limit, limits: { x, y, z }, rest_length, stiffness, damping, ends, spring_object } (the basic mechanics: a carries b; b moves only as the joint allows), disconnect { name }, joints (their state: angle, position, length), move_joint { name, angle | angles | position } (turn a hinge or pivot, slide a rail, inside the limits). Y is up, the ground is y = 0, faces counter-clockwise seen from outside. A step that fails is reported and the rest still run. Look at the render, then fix with another call (from: the last open_url).`,
     inputSchema: {
       type: 'object',
       properties: {
-        steps: { type: 'array', description: 'the modelling steps, in order', items: { type: 'object', properties: { tool: { type: 'string', enum: MODEL_TOOLS }, args: { type: 'object' } }, required: ['tool'] } },
+        steps: { type: 'array', description: 'the modelling steps, in order' + (HAS_ASSETS ? '. Free models: import_asset { source, id | query (+ max_triangles) | url | pdb, name, at (its foot), scale | height, rotate_y, copies } (see search_assets; expanded into material + add_mesh + group steps, the same model again into instance copies)' : ''), items: { type: 'object', properties: { tool: { type: 'string', enum: HAS_ASSETS ? [...MODEL_TOOLS, 'import_asset'] : MODEL_TOOLS }, args: { type: 'object' } }, required: ['tool'] } },
         from: { type: 'string', description: 'continue the scene of this open_url (from an earlier build_model)' },
         render: { type: 'string', enum: VIEWS, description: 'the render: sheet (default), one view, or none' },
         size: { type: 'number', description: 'render size in pixels (default 280)' },
+        view: {
+          type: 'object',
+          description: 'how open_url shows it: background (#rrggbb, or sky, dusk, night, paper), fog (the distance in scene units where far things have faded into the background; 0: none), light (false: only glowing things show), vehicle (car: drive it on the ground with the arrow keys; starship)',
+          properties: { background: { type: 'string' }, fog: { type: 'number' }, light: { type: 'boolean' }, vehicle: { type: 'string', enum: ['none', 'car', 'starship'] } },
+        },
       },
       required: ['steps'],
     },
@@ -127,6 +135,27 @@ export const publicTools = () => [
         return r.isError ? { step: i, tool, error: r.text } : { step: i, tool, result: out };
       });
       const exported = JSON.parse(scene.call('export', { compact: true }).text);
+      if (a.view !== undefined) {
+        const v = a.view ?? {};
+        const SKIES = { sky: '#bfe3fb', dusk: '#e8a27a', night: '#0b1430', paper: '#f3f1ea' };
+        const air = {};
+        if (v.background !== undefined) {
+          const t = String(v.background).trim().toLowerCase();
+          const hex = SKIES[t] ?? (/^#?[0-9a-f]{6}$/.test(t) ? `#${t.replace('#', '')}` : null);
+          if (!hex) fail('view.background: #rrggbb, sky, dusk, night or paper');
+          air.background = hex;
+        }
+        if (v.fog !== undefined) {
+          if (!(Number.isFinite(v.fog) && v.fog >= 0)) fail('view.fog: a distance in scene units (0: none)');
+          if (v.fog > 0) air.fog = v.fog;
+        }
+        if (v.light !== undefined) air.light = Boolean(v.light);
+        if (Object.keys(air).length) exported.view = { ...(exported.view ?? {}), ...air };
+        if (v.vehicle !== undefined) {
+          if (!['none', 'car', 'starship'].includes(v.vehicle)) fail('view.vehicle: none, car or starship');
+          if (v.vehicle !== 'none') exported.vehicle = v.vehicle;
+        }
+      }
       const link = `${ctx.origin}/#scene=${pack(exported)}`;
       const view = a.render ?? 'sheet';
       const svg = view === 'none' || !exported.objects.length ? null : scene.call('render', { view, size: a.size ?? 280, points: false }).text;
@@ -238,7 +267,7 @@ export const handleMcp = async (msg, ctx) => {
       return answer(id, {
         protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'spider-paint', title: 'spider-paint', version },
+        serverInfo: { name: 'spi3der', title: 'spi3der', version },
         instructions: INSTRUCTIONS,
       });
     case 'ping':
@@ -249,7 +278,12 @@ export const handleMcp = async (msg, ctx) => {
       const tool = tools.find((t) => t.name === params?.name);
       if (!tool) return errorOf(id, -32602, `unknown tool: ${params?.name}`);
       try {
-        const out = await tool.run(params.arguments ?? {}, ctx);
+        let args = params.arguments ?? {};
+        if (HAS_ASSETS && Array.isArray(args.steps) && args.steps.some((s) => s?.tool === 'import_asset')) {
+          const { expandAssetSteps } = await import('./assets.js'); // (free models: expanded into plain steps, mcp/assets.js)
+          args = { ...args, steps: (await expandAssetSteps(args.steps)).steps };
+        }
+        const out = await tool.run(args, ctx);
         // the render is SVG text: it goes in a content block of its own, so the rest stays plain JSON
         const { render, text, ...rest } = out ?? {};
         const content = [{ type: 'text', text: text ?? JSON.stringify(rest) }];
@@ -273,7 +307,7 @@ export const handleMcp = async (msg, ctx) => {
 export const handleHttp = async ({ method, body, origin, fetchText }) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type, accept, mcp-protocol-version, mcp-session-id, authorization', 'access-control-expose-headers': 'mcp-protocol-version' };
   if (method === 'OPTIONS') return { status: 204, headers: cors, body: '' };
-  if (method === 'GET') return { status: 405, headers: { ...cors, allow: 'POST', 'content-type': 'application/json' }, body: JSON.stringify({ error: 'This is the spider-paint MCP endpoint (Streamable HTTP): POST JSON-RPC messages here.', server: 'spider-paint', viewer: `${origin}/` }) };
+  if (method === 'GET') return { status: 405, headers: { ...cors, allow: 'POST', 'content-type': 'application/json' }, body: JSON.stringify({ error: 'This is the spi3der MCP endpoint (Streamable HTTP): POST JSON-RPC messages here.', server: 'spi3der', viewer: `${origin}/` }) };
   if (method !== 'POST') return { status: 405, headers: { ...cors, allow: 'POST' }, body: '' };
   let msg;
   try {

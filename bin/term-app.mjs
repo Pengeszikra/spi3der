@@ -5,9 +5,10 @@
 //   rows: the picture · the list (when the Enter box is open, over the picture) · the info line · the Enter line
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
+import { Buffer } from 'node:buffer'; // (not a global in Deno)
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
-import { existsSync, readFileSync, watch } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync, watch } from 'node:fs';
+import { tmpdir, homedir } from 'node:os';
 import { join, resolve, sep, extname } from 'node:path';
 import { inflateSync, deflateRawSync } from 'node:zlib';
 import { cellRows, diffRow } from '../src/term-render.js';
@@ -64,7 +65,7 @@ export const decodePng = (buf) => {
 
 // ---- a static server for the checkout (the app's own files, the same version as this terminal)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/plain; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
-const serve = (root) =>
+export const serve = (root) =>
   new Promise((ok) => {
     const server = createServer(async (req, res) => {
       try {
@@ -124,10 +125,11 @@ const PAGE_STATE = `(() => {
 })()`;
 
 // the page shows only the 3D view (the terminal draws the rest); the Enter box stays usable but unseen
-const PAGE_CSS = `header.bar, footer.bar, footer.console, #hud, #editbar, #flight, #surface, #zenOff, .build, #cmdToast, #cloudToast { display: none !important; }
+export const PAGE_CSS = `header.bar, footer.bar, footer.console, #hud, #editbar, #flight, #surface, #zenOff, .build, #cmdToast, #cloudToast { display: none !important; }
 #stage { position: fixed !important; inset: 0 !important; border: 0 !important; border-radius: 0 !important; z-index: 1; }
 body { padding: 0 !important; gap: 0 !important; }
-#findBox, #textBox, #palette { opacity: 0 !important; pointer-events: none !important; }`;
+#findBox, #textBox, #palette { opacity: 0 !important; pointer-events: none !important; }
+#pad, #exaBtn, #vrBtn, #gameBtn { display: none !important; }`;
 
 // ---- terminal keys -> DOM key events
 const VK = { Enter: 13, Escape: 27, Tab: 9, Backspace: 8, Delete: 46, ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, PageUp: 33, PageDown: 34 };
@@ -195,8 +197,11 @@ export const keyEvents = ({ key, shift, ctrl, alt }) => {
   ];
 };
 
-/** Run the app in the terminal. Resolves when the user quits (Ctrl+C). */
-export const runApp = async ({ root, scene, chrome, url }) => {
+/**
+ * The page in a headless Chrome, as a driver for runApp: page(method, params) speaks the DevTools protocol, grab() is the
+ * picture (a screenshot, scaled to one pixel a cell edge), cell is a cell's size in page pixels.
+ */
+export const chromeDriver = async ({ root, chrome, url }) => {
   if (typeof WebSocket !== 'function') throw new Error('node 22 or newer is needed (WebSocket)');
   const server = url ? null : await serve(root);
   const base = url ?? `http://127.0.0.1:${server.address().port}`;
@@ -218,9 +223,45 @@ export const runApp = async ({ root, scene, chrome, url }) => {
   const page = (m, p) => dt.send(m, p, sessionId);
   await page('Page.enable');
   await page('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(PAGE_CSS)} })));` });
+  // a cell's pixels in the headless page (a half block: CW × CW). At least 8, and more in a narrow terminal, so the page is
+  // never narrower than the app's phone layout (max-width 640px: the touch pad, a smaller drawing): the terminal always
+  // gets the desktop app
+  const cell = { w: 8, h: 16 };
+  const DESKTOP = 648;
+  let size = { cols: 80, rows: 22 };
+  return {
+    page,
+    cell,
+    base,
+    setSize: async (cols, rows) => {
+      size = { cols, rows };
+      cell.w = Math.max(8, Math.ceil(DESKTOP / cols));
+      cell.h = cell.w * 2;
+      await page('Emulation.setDeviceMetricsOverride', { width: cols * cell.w, height: rows * cell.h, deviceScaleFactor: 1, mobile: false });
+    },
+    grab: async () => {
+      const shot = await page('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: size.cols * cell.w, height: size.rows * cell.h, scale: 1 / cell.w }, captureBeyondViewport: false });
+      return decodePng(Buffer.from(shot.data, 'base64'));
+    },
+    navigate: (to) => page('Page.navigate', { url: to }),
+    close: async () => {
+      try {
+        dt.close();
+      } catch {}
+      proc.kill();
+      server?.close();
+      await rm(profile, { recursive: true, force: true }).catch(() => {});
+    },
+    kill: () => proc.kill(),
+  };
+};
 
+/** Run the app in the terminal (in a headless Chrome, or the driver given). Resolves when the user quits (Ctrl+C). */
+export const runApp = async ({ root, scene, chrome, url, driver }) => {
+  const D = driver ?? (await chromeDriver({ root, chrome, url }));
+  const page = D.page;
+  const base = D.base ?? 'http://spider.local';
   const out = process.stdout;
-  const CW = 8, CH = 16; // a cell's pixels in the headless page (a half block: 8 × 8)
   const layout = () => {
     const cols = out.columns || 80, rows = Math.max(6, (out.rows || 24) - 2); // (two lines under the picture: info, Enter)
     return { cols, rows };
@@ -228,7 +269,7 @@ export const runApp = async ({ root, scene, chrome, url }) => {
   let L = layout();
   const resize = async () => {
     L = layout();
-    await page('Emulation.setDeviceMetricsOverride', { width: L.cols * CW, height: L.rows * CH, deviceScaleFactor: 1, mobile: false });
+    await D.setSize(L.cols, L.rows);
   };
   await resize();
   // a scene file (from vim: the buffer's file) travels in the #fragment, packed, as an MCP link does (#scene= / #sky=);
@@ -241,14 +282,14 @@ export const runApp = async ({ root, scene, chrome, url }) => {
     const packed = deflateRawSync(Buffer.from(JSON.stringify(JSON.parse(text)))).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return `${base}/?empty#${kind}=${packed}`;
   };
-  await page('Page.navigate', { url: urlOf() });
+  await D.navigate(urlOf());
   if (isFile) {
     let again = 0;
     watch(scene, () => {
       clearTimeout(again);
       again = setTimeout(() => {
         try {
-          page('Page.navigate', { url: urlOf() }).catch(() => {});
+          Promise.resolve(D.navigate(urlOf())).catch(() => {});
         } catch {} // (a half-written file: the next save brings it)
       }, 300);
     });
@@ -264,19 +305,14 @@ export const runApp = async ({ root, scene, chrome, url }) => {
     if (done) return;
     done = true;
     out.write(RESTORE);
-    try {
-      dt.close();
-    } catch {}
-    proc.kill();
-    server?.close();
-    await rm(profile, { recursive: true, force: true }).catch(() => {});
+    await D.close();
     process.exit(code);
   };
   for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => quit(0));
   process.on('uncaughtException', (e) => {
     out.write(RESTORE);
     console.error(e);
-    proc.kill();
+    D.kill?.();
     process.exit(1);
   });
 
@@ -313,13 +349,13 @@ export const runApp = async ({ root, scene, chrome, url }) => {
   const frame = async () => {
     const st = await page('Runtime.evaluate', { expression: PAGE_STATE, returnByValue: true }).catch(() => null);
     state = st?.result?.value ?? state;
+    if (!state?.find) histAt = -1; // (the box closed: the next ↑ starts from the newest line)
     followHelp(state?.help);
     let lines;
     if (state?.help) lines = helpView.rows(L.cols, L.rows);
     else {
-      const shot = await page('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: L.cols * CW, height: L.rows * CH, scale: 1 / CW }, captureBeyondViewport: false });
-      const img = decodePng(Buffer.from(shot.data, 'base64'));
-      if (img.width !== L.cols || img.height < L.rows * 2) return; // (a resize is on its way)
+      const img = await D.grab(L.cols, L.rows);
+      if (!img || img.width !== L.cols || img.height < L.rows * 2) return; // (a resize is on its way)
       img.height = L.rows * 2;
       lines = cellRows(img, QUANT);
       // the palette (P): a text panel on the right, over the picture
@@ -383,9 +419,25 @@ export const runApp = async ({ root, scene, chrome, url }) => {
     }
   };
 
+  // ---- the Enter box's history, kept between runs (~/.spider-term-history, newest first in memory, 200 lines)
+  const HIST_FILE = join(homedir(), '.spider-term-history');
+  let hist = [];
+  try {
+    hist = readFileSync(HIST_FILE, 'utf8').split('\n').filter(Boolean).reverse().slice(0, 200);
+  } catch {}
+  let histAt = -1;
+  const remember = (line) => {
+    histAt = -1;
+    if (hist[0] === line) return;
+    hist = [line, ...hist.filter((h) => h !== line)].slice(0, 200);
+    try {
+      writeFileSync(HIST_FILE, `${[...hist].reverse().join('\n')}\n`);
+    } catch {}
+  };
+
   // ---- input: keys to the page as DOM key events, the mouse as pointer events at the cell's middle
   let held = 0; // the mouse buttons down (CDP bit mask)
-  const px = (x, y) => ({ x: (x - 1) * CW + CW / 2, y: (y - 1) * CH + CH / 2 });
+  const px = (x, y) => ({ x: (x - 1) * D.cell.w + D.cell.w / 2, y: (y - 1) * D.cell.h + D.cell.h / 2 });
   const mouse = async (b, x, y, release) => {
     const wheel = b & 64, motion = b & 32, btn = b & 3;
     const mods = (b & 4 ? 8 : 0) | (b & 8 ? 1 : 0) | (b & 16 ? 2 : 0);
@@ -435,11 +487,24 @@ export const runApp = async ({ root, scene, chrome, url }) => {
           continue;
         }
       }
-      // /q, /quit (or /exit) in the Enter box: leave the terminal
+      // the Enter box's history: ↑ / ↓ on an empty box (or on a line brought back) bring the earlier lines back
+      if ((k.key === 'ArrowUp' || k.key === 'ArrowDown') && state?.find && !k.shift && !k.ctrl && !k.alt) {
+        const v = state.find.value;
+        if (v === '' || (histAt >= 0 && v === hist[histAt])) {
+          histAt = k.key === 'ArrowUp' ? Math.min(hist.length - 1, histAt + 1) : histAt - 1;
+          const line = histAt >= 0 ? hist[histAt] : '';
+          if (state.find) state.find.value = line;
+          events.push(() => page('Runtime.evaluate', { expression: `(() => { const i = document.getElementById('findInput'); i.value = ${JSON.stringify(line)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()` }));
+          continue;
+        }
+      }
+      // Enter in the box: the line goes into the history; /q, /quit (or /exit) leave the terminal
       if (k.key === 'Enter' && !k.shift)
         events.push(async () => {
           const r = await page('Runtime.evaluate', { expression: `document.getElementById('findBox')?.hidden === false ? document.getElementById('findInput').value : ''`, returnByValue: true }).catch(() => null);
-          if (/^\s*\/(q|quit|exit)\s*$/i.test(r?.result?.value ?? '')) await quit();
+          const line = String(r?.result?.value ?? '').trim();
+          if (line) remember(line);
+          if (/^\s*\/(q|quit|exit)\s*$/i.test(line)) await quit();
         });
       for (const e of keyEvents(k)) events.push(() => page('Input.dispatchKeyEvent', e));
     }
@@ -458,6 +523,6 @@ export const runApp = async ({ root, scene, chrome, url }) => {
     await new Promise((r2) => setTimeout(r2, 200));
   }
   // the pointer starts in the middle (the cross follows it)
-  await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (L.cols * CW) / 2, y: (L.rows * CH) / 2, button: 'none', buttons: 0 }).catch(() => {});
+  await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (L.cols * D.cell.w) / 2, y: (L.rows * D.cell.h) / 2, button: 'none', buttons: 0 }).catch(() => {});
   loop();
 };

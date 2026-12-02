@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// (from 3Draft 8fa6688; spider-paint's own since: the engine itself comes from 3Draft, in mcp/engine)
+// (from 3Draft 8fa6688; spi3der's own since: the engine itself comes from 3Draft, in mcp/engine)
 // 3Draft MCP server: JSON-RPC 2.0 over stdio, one JSON message per line.
 // No dependencies. stdout carries the protocol only; logs go to stderr.
 
@@ -18,7 +18,7 @@ const INSTRUCTIONS = [
   'read the SVG, then fix. inspect checks the geometry, pick turns a pixel of a render into a 3D point and a surface normal.',
   'The user can watch the scene live: call the viewer tool for the URL and tell them to open it (it updates after every change).',
   'With a viewer open you can also steer it: view_example loads a bundled scene (deepsky: 1000 galaxies, 400 black holes, 3000 stars; stars, milkyway, globe, bridge...),',
-  'view_target aims at an object by name, view_camera puts the eye somewhere (light years in a star map), view_vehicle switches starship / car / none, view_state reads what it shows.',
+  'view_target aims at an object by name, view_camera puts the eye somewhere (light years in a star map), view_vehicle switches starship / car / none, view_air sets the background colour, the fog and the light, view_state reads what it shows.',
   'Name objects after what they are ("seat", "leg_fl") so you can transform, recolor and remove them later.',
   'Repeated things (trees, rocks, posts, needle rings): model ONE, group it if it has parts, then place many copies in one call with instance { name, source, copies: [{ at, scale, rotate_y, color }] }; colour faces of one mesh instead of adding separate cap objects.',
 ].join(' ');
@@ -50,7 +50,7 @@ export const serve = (input = process.stdin, { live = process.env['3DRAFT_LIVE']
           result: {
             protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
             capabilities: { tools: {} },
-            serverInfo: { name: 'spider-paint', version },
+            serverInfo: { name: 'spi3der', version },
             instructions: INSTRUCTIONS,
           },
         });
@@ -93,6 +93,6 @@ export const serve = (input = process.stdin, { live = process.env['3DRAFT_LIVE']
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.error(`spider-paint MCP server (3Draft ${version}) ready on stdio`);
+  console.error(`spi3der MCP server (3Draft ${version}) ready on stdio`);
   serve();
 }

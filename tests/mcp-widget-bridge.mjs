@@ -109,7 +109,7 @@ assert.equal(JSON.stringify(d).includes('scene='),false,'no scene payload in dia
 frameEvents.get('load')();
 assert.equal(nodes.status.hidden,false,'iframe navigation must not claim successful scene loading');
 assert.ok(posted.some(m=>m.params?.name==='report_widget_event'&&m.params.arguments.phase==='native_frame_loaded'));
-const native=(phase,extra={})=>onMessage({source:nodes.native.contentWindow,origin:'https://spi3der.cloud.run',data:{source:'spi3der-native',phase,...extra}});
+const native=(phase,extra={})=>onMessage({source:nodes.native.contentWindow,origin:'https://spider-paint-521058723980.europe-west1.run.app',data:{source:'spi3der-native',phase,...extra}});
 onMessage({source:nodes.native.contentWindow,origin:'https://evil.invalid',data:{source:'spi3der-native',phase:'native_editor_ready'}});
 assert.equal(posted.some(m=>m.params?.arguments?.phase==='native_editor_ready'),false,'foreign origins cannot fake editor readiness');
 native('native_editor_ready');
@@ -157,7 +157,7 @@ onMessage({source:parent,data:{jsonrpc:'2.0',id:poll.id,result:{structuredConten
 }}}});
 await waiting;
 const update=nativeUpdates.at(-1);
-assert.equal(update.origin,'https://spi3der.cloud.run');
+assert.equal(update.origin,'https://spider-paint-521058723980.europe-west1.run.app');
 assert.equal(update.message.phase,'apply_scene');
 assert.equal(update.message.session_id,sid);
 assert.equal(update.message.scene.objects.length,2,'agent edits appear in the real native editor');
