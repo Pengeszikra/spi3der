@@ -13,7 +13,14 @@
       ".github/",
       "APP.md",
       "scripts/from-spider.mjs",
-      "scripts/bootstrap-from-five-percent.mjs"
+      "scripts/bootstrap-from-five-percent.mjs",
+      "src/import/",
+      "mcp/assets.js",
+      "tests/import.mjs",
+      "tests/import-mcp.mjs",
+      "tests/import-ui.mjs",
+      "tests/fixtures/import/",
+      "help/import.md"
     ],
     "share": [
       "src/spider-build/spider-build-v2.mjs",
