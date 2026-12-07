@@ -1,12 +1,12 @@
 // The modeling skills (MODELING-SKILLS.md) for the MCP servers (stdio server.js, HTTP http.js, the MCP App workshop-app.js):
 // a sentence for their instructions, the modeling_skill tool (no name: the list; a name: the skill's text), the resources
-// skill://<name> and the prompts <name> (argument brief: what to model). The files: <name>/SKILL.md under skills/ (Spider-Paint,
-// spi3derr) or plugins/spi3der/skills/ (spi3der's Claude plugin), beside this server. Nothing has to be called: the tool is
+// skill://<name> and the prompts <name> (argument brief: what to model). The files: <name>/SKILL.md under the Claude plugin's
+// skills (plugins/spi3der/skills/, plugins/spider-paint/skills/) or skills/, beside this server. Nothing has to be called: the tool is
 // there for hosts that read neither resources nor prompts (Copilot reads tools best).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
-const DIRS = ['../skills/', '../plugins/spi3der/skills/'].map((d) => new URL(d, import.meta.url));
-const OWN = new Set(['spi3der']); // (the plugin's own skill: how to use the tools, not a modeling skill)
+const DIRS = ['../skills/', '../plugins/spi3der/skills/', '../plugins/spider-paint/skills/'].map((d) => new URL(d, import.meta.url));
+const OWN = new Set(['spi3der', 'spider-paint']); // (the plugins' own skills: how to use the tools, not modeling skills)
 
 let cache = null;
 /** [{ name, description, text }] in name order (read once) */
