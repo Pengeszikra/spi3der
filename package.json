@@ -1,6 +1,6 @@
 {
   "name": "spi3der",
-  "version": "26.12.4001",
+  "version": "26.12.7001",
   "description": "Browser-native 3D scene building, WebXR and ViRtuSH, based on 3Draft",
   "brand": {
     "repo": "Pengeszikra/spi3der",
@@ -81,6 +81,8 @@
     "README.md",
     "workshop.html",
     "LICENSE",
+    "DISCLAIMER.hu.md",
+    "DISCLAIMER.md",
     "TRANSFER.md"
   ],
   "engines": {
