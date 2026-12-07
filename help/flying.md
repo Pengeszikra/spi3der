@@ -10,7 +10,7 @@ Speed zero
 
 ### Arrow keys
 
-Rotate the view in steps; drag does the same
+The same as W A S D: ↑ W, ↓ S, ← A, → D (in the help, the Enter box's list and a text field they stay arrows)
 
 ### T
 
