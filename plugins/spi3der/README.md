@@ -1,24 +1,28 @@
-# spi3der — Claude plugin
+# spi3der
 
-Packages the remote spi3der MCP server (`https://spi3der-l7b54j2m3a-ew.a.run.app/mcp`, no authentication) together with a skill that teaches Claude the shared-workshop workflow: `open_workshop` → `workshop_state` → `workshop_edit` on the same inline editor.
+spi3der brings a browser-native 3D workshop, built on the 3Draft engine, into the conversation. Claude opens the real
+spi3der editor inline, builds a model with declarative modeling steps, reads back what you changed by hand, and edits
+the same scene you see.
 
-## Install
+## What it includes
 
-**Claude Code**
+- **The spi3der MCP server**: a remote server that needs no sign-in. It relays modeling steps; the geometry is computed
+  in your browser, inside the editor.
+- **The spi3der skill**: when and how Claude uses the workshop. It opens one workshop, reads its state before every
+  change, and edits that same workshop instead of opening a new one.
+- **Thirteen modeling skills**: low-poly, hard-surface, architectural, organic, character, reference, scene
+  composition, scientific, procedural, face materials, mesh topology, scale and proportions, and geometry validation.
+  Claude reads the fitting one before it models anything bigger than a box.
 
-```
-/plugin marketplace add Pengeszikra/spi3der
-/plugin install spi3der@spi3der
-```
+## Try it
 
-**Claude app (web / desktop)**: upload a zip of this folder (`plugins/spi3der/`) as a `.plugin` file, or keep using the custom connector (Settings → Connectors → Add custom connector, URL above).
+- "Open spi3der and put a cube on a workbench."
+- "Model an eight-legged mechanical spider."
+- "Build a small house with a pitched roof."
+- "Fly to Betelgeuse."
 
-## Contents
+## Good to know
 
-| Path | Purpose |
-| --- | --- |
-| `.claude-plugin/plugin.json` | Claude plugin manifest |
-| `.mcp.json` | the remote spi3der MCP endpoint |
-| `skills/spi3der/SKILL.md` | when and how Claude uses the spi3der tools |
-
-The plugin version (semver) is independent of spi3der's date-based npm version. The repository-root `plugin.json` / `mcp.json` remain the OpenAI / agent-plugins package.
+- A workshop lives in the server's memory and ends after two hours without use, or when the server restarts. Claude
+  can reopen the last saved state of a model.
+- The editor's own buttons and keys are its interface; Claude does not add panels or shortcuts to it.
