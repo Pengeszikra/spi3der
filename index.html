@@ -3360,7 +3360,7 @@
       // the selection (B, B B, a grabbed group): ONE box round all of it, however many objects and groups it is, so the scene
       // stays visible (the two objects of a boolean keep their own boxes)
       const pickedShown = pickedObjs().filter((o) => o !== boolFrom && o !== boolPair?.b);
-      for (const [list, color, width = 3, opacity] of [[[boolFrom], '#e8590c'], [[boolPair?.b], '#2f9e44'], [pickedShown, '#22b8cf'], ...(scope.length ? [[allObjects().filter(inScope), '#ffd43b', 1.5, 0.45]] : [])]) {
+      for (const [list, color, width = 3, opacity] of [[[boolFrom], '#e8590c'], [[boolPair?.b], '#2f9e44'], [pickedShown, '#b266ff', 1], ...(scope.length ? [[allObjects().filter(inScope), '#ffd43b', 1.5, 0.45]] : [])]) {
         const shown = list.filter((o) => o && has(o));
         if (!shown.length) continue;
         const { lo, hi } = spanBox(shown);
