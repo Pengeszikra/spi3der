@@ -899,7 +899,7 @@
       <span class="grp only-build" data-label="make" style="display:none">
         <button id="place" type="button" class="red ic" title="Place a prism (M)" aria-label="Place a prism"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg></button>
         <button id="brush" type="button" class="chip" hidden title="The model M puts down; click to go back to the prism"></button>
-        <button id="delete" type="button" class="slate ic" title="Delete the object under the cross (Shift+X)" aria-label="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+        <button id="delete" type="button" class="slate ic" title="Delete the object or group under the cross (Shift+X)" aria-label="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
         <button id="travel" type="button" class="teal ic" title="Target the object under the cross (T)" aria-label="Target"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
       </span>
       <span class="grp only-edit rows" data-label="edit">
@@ -1062,6 +1062,7 @@
     document.head.append(Object.assign(document.createElement('style'), { textContent: codeCss('#helpDoc pre') })); // (the code colours: one palette with the terminal)
     import { helpSections, helpBlocks } from './src/md/help.js';
     import { zignal, batch, plain } from './src/state.js'; // the UI state: zignal (from flogon-galaxy), seen in batches
+    import { groupPath, groupJoin, groupLeaf, inGroup, unitKey, groupNames, freshGroup, groupInto, groupWithout, groupCopied, groupTree, unitsFor } from './src/groups.js'; // groups: a tree of named groups, the same code as the MCP model's
 
     // ---- the UI state: one object for what the switches say. Every write to it is seen (zignal), and the page follows it once
     // per task (batch -> uiRender). Only small values live here; meshes, the scene and the render loop stay outside it.
@@ -1232,7 +1233,7 @@
     let pickCache = { scene: null, editing: null, mesh: null, map: null }; // (scene: null forces a new one: pickable changed)
     const pickTarget = () => {
       if (pickCache.scene === scene && pickCache.editing === editing) return pickCache;
-      const out = (o) => (o.pickable === false && o !== editing) || isGalaxy(o.inst);
+      const out = (o) => (o.pickable === false && o !== editing) || isGalaxy(o.inst) || (scope.length > 0 && !inScope(o) && o !== editing); // (outside the entered group: seen through)
       let mesh = scene;
       let map = null;
       if (owners.some((w) => w.end > w.start && out(w.obj))) {
@@ -1289,6 +1290,41 @@
     // objects are told apart by id: a db snapshot (also the echo of our own write) hands out new instances
     const live = (o) => allObjects().find((x) => x.id === o.id);
     const has = (o) => Boolean(live(o));
+    // ---- Groups (src/groups.js): an object's `group` is the path of the groups it is in ("room/table"). A UNIT is what one command
+    // takes: at the top of the scene a whole outermost group, or an object that is in no group; inside an entered group (`scope`: Q or
+    // a double click on a group goes in, Esc or a double click beside it comes out) that group's own objects and the groups directly
+    // in it. The pointer, the keys and the marks all ask unitOf, so a group is handled like one object.
+    let scope = []; // the path of the entered group ([]: the top of the scene)
+    let lastMarks = []; // the marks of the last frame (the tests look at them)
+    const inScope = (o) => inGroup(o.group, scope);
+    const unitPath = (o) => (o?.group ? unitKey(o.group, scope) : null); // the group that is o's unit ("room/table"); null: o itself is one
+    const unitOf = (o) => {
+      if (!o) return [];
+      const k = unitPath(o);
+      return k ? allObjects().filter((x) => inGroup(x.group, k)) : [live(o) ?? o];
+    };
+    const unitsOf = (objs) => {
+      const seen = new Set(), out = [];
+      for (const o of objs) for (const m of unitOf(o)) if (!seen.has(m.id)) (seen.add(m.id), out.push(m));
+      return out;
+    };
+    const spanBox = (objs) => {
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const o of objs) for (const q of o.mesh.positions) q.forEach((c, i) => ((lo[i] = Math.min(lo[i], c)), (hi[i] = Math.max(hi[i], c))));
+      return { lo, hi };
+    };
+    // what lies outside the entered group is drawn faded towards the backdrop, in plain colour (and the pointer goes through it)
+    const dimCache = new WeakMap(); // mesh -> { bg, mesh }
+    const dimmed = (mesh) => {
+      const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v ?? '') ? v : d);
+      const bg = hex(backdropHex(), '#121210');
+      const c = dimCache.get(mesh);
+      if (c?.bg === bg) return c.mesh;
+      const mix = (v) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex(v, '#c8c8c8').slice(i, i + 2), 16) * 0.2 + parseInt(bg.slice(i, i + 2), 16) * 0.8).toString(16).padStart(2, '0')).join('');
+      const out = { ...mesh, faces: mesh.faces.map(({ mat: _m, ...f }) => ({ ...f, color: mix(f.color) })) };
+      dimCache.set(mesh, { bg, mesh: out });
+      return out;
+    };
     let sceneParts = []; // the meshes `scene` is the merge of, for the GPU cache
     let scene = nothing; // what is on screen and what picking sees: all objects (or the isolated one)
     let owners = []; // [{ obj, start, end }]: which object owns which faces of `scene`
@@ -1315,13 +1351,17 @@
       rebuilds++;
       let objs = allObjects();
       if (solo && !objs.some((o) => o.id === solo)) solo = null;
-      if (solo) objs = objs.filter((o) => o.id === solo);
+      if (solo) {
+        const ids = new Set(unitOf(objs.find((o) => o.id === solo)).map((o) => o.id)); // (a group is isolated whole)
+        objs = objs.filter((o) => ids.has(o.id));
+      }
+      while (scope.length && !allObjects().some(inScope)) scope = scope.slice(0, -1); // (the entered group is gone)
       if (skinned()) objs = objs.filter((o) => !posing.ids.has(o.id)); // the posed figure is drawn as a GPU skin, not from the scene
       if (storySkin && ui.render.mode === 'gpu' && gpu) objs = objs.filter((o) => !storySkin.names.has(o.name) && !isHole(o.inst));
       if (!skyShow.mine || !skyShow.iau) objs = objs.filter((o) => !o.skyLine || skyShow[o.skyLine]); // the sky switches
       let n = 0;
       owners = objs.map((o) => ({ obj: o, start: n, end: (n += o.mesh.faces.length) }));
-      sceneParts = objs.map((o) => o.mesh);
+      sceneParts = objs.map((o) => (scope.length && !inScope(o) && o !== editing ? dimmed(o.mesh) : o.mesh));
       scene = merge(nothing, ...sceneParts);
       placedVer++;
       workshopChanged();
@@ -2189,8 +2229,16 @@
     let targetSince = 0; // when it was seen first (performance.now())
     const lockedObject = () => (locked ? allObjects().find((o) => o.id === locked) ?? null : null);
     const ballCache = new WeakMap();
+    let unitBalls = { scene: null, scope: null, map: new Map() }; // a group's ball, kept while the scene and the entered group stay
     const ballOf = (o) => {
       if (o.inst && !o.mesh.faces.length) return { center: [...o.inst.at], radius: instSize(o.inst, 'core') || 1 }; // left out (too small to see)
+      const k = unitPath(o);
+      if (k) {
+        // a member of a group stands for the group: the target, the camera and Tab see the whole of it
+        if (unitBalls.scene !== scene || unitBalls.scope !== scope) unitBalls = { scene, scope, map: new Map() };
+        if (!unitBalls.map.has(k)) unitBalls.map.set(k, bounds(merge(...unitOf(o).map((m) => m.mesh))));
+        return unitBalls.map.get(k);
+      }
       let b = ballCache.get(o.mesh);
       if (!b) ballCache.set(o.mesh, (b = bounds(o.mesh)));
       return b;
@@ -2290,7 +2338,8 @@
     // Tab goes on, so turning onto one target does not shuffle the rest.
     let tabRound = null; // { ids: [...] }
     const tabOrder = () => {
-      const all = allObjects().filter((o) => o.mesh.positions.length && owners.some((w) => w.obj.id === o.id));
+      const units = new Set(); // one stop per unit: a group is one target
+      const all = allObjects().filter((o) => o.mesh.positions.length && inScope(o) && owners.some((w) => w.obj.id === o.id) && !(unitPath(o) && (units.has(unitPath(o)) || !units.add(unitPath(o)))));
       const cam = gcam;
       if (!cam) return all;
       const seen = [];
@@ -3282,6 +3331,7 @@
         return Math.min(fit.radius * 0.07, away * 0.03, Math.max(own * 0.5, away * 0.004)) / zoomNow; // (as big on screen whatever the zoom)
       };
       const marks = [...skyMarks(), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
+      lastMarks = marks;
       // four short 45° ticks in the corners round a middle (R px on screen), drawn with the marks
       const ticksAt = (point, px, turn = 0) => {
         const depth = Math.max(vdot(vsub(point, gcam.eye), gcam.f), 1e-9);
@@ -3307,17 +3357,23 @@
           marks.push({ name: orbit ? 'orbit' : 'cursor', ...(orbit ? { color: ORBIT_GREEN, width: 2 } : {}), lines: ticksAt(b.center, isGalaxy(lockedObj.inst) ? Math.max(PICK_MIN, px) : Math.max(PICK_MIN, px < PICK_SOLID ? Math.min(PICK_MAX, px * 2) : px * 1.1), turn90) });
         }
       }
-      for (const [o, color] of [[boolFrom, '#e8590c'], [boolPair?.b, '#2f9e44'], ...pickedObjs().filter((o) => o !== boolFrom && o !== boolPair?.b).map((o) => [o, '#22b8cf'])]) {
-        if (!o || !has(o)) continue;
-        const lo = [Infinity, Infinity, Infinity];
-        const hi = [-Infinity, -Infinity, -Infinity];
-        for (const p of o.mesh.positions) p.forEach((c, i) => ((lo[i] = Math.min(lo[i], c)), (hi[i] = Math.max(hi[i], c))));
+      // the selection: ONE box per unit (a selected group is one thing, not a box round every member)
+      const pickUnits = new Map();
+      for (const o of pickedObjs()) {
+        if (o === boolFrom || o === boolPair?.b) continue;
+        const k = unitPath(o) ?? o.id;
+        pickUnits.has(k) ? pickUnits.get(k).push(o) : pickUnits.set(k, [o]);
+      }
+      for (const [list, color, width = 3, opacity] of [[[boolFrom], '#e8590c'], [[boolPair?.b], '#2f9e44'], ...[...pickUnits.values()].map((u) => [u, '#22b8cf']), ...(scope.length ? [[allObjects().filter(inScope), '#ffd43b', 1.5, 0.45]] : [])]) {
+        const shown = list.filter((o) => o && has(o));
+        if (!shown.length) continue;
+        const { lo, hi } = spanBox(shown);
         const c = (i, j, k) => [[lo, hi][i][0], [lo, hi][j][1], [lo, hi][k][2]];
         const edges = [];
         for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
           edges.push([c(a, b, 0), c(a, b, 1)], [c(a, 0, b), c(a, 1, b)], [c(0, a, b), c(1, a, b)]);
         }
-        marks.push({ name: 'bool', color, width: 3, lines: edges });
+        marks.push({ name: opacity ? 'scope' : 'bool', color, width, ...(opacity ? { opacity } : {}), lines: edges });
       }
       if (xf?.kind === 'mirror' && xf.mirror) {
         // the mirror plane: a square through the plane round the selection
@@ -3436,7 +3492,7 @@
       if (lockedObj && !space()) {
         const lo = [Infinity, Infinity, Infinity];
         const hi = [-Infinity, -Infinity, -Infinity];
-        for (const q of lockedObj.mesh.positions) q.forEach((c, i) => ((lo[i] = Math.min(lo[i], c)), (hi[i] = Math.max(hi[i], c))));
+        for (const m of unitOf(lockedObj)) for (const q of m.mesh.positions) q.forEach((c, i) => ((lo[i] = Math.min(lo[i], c)), (hi[i] = Math.max(hi[i], c)))); // (a group: one bracket round it all)
         const corner = (i, j, k) => [[lo, hi][i][0], [lo, hi][j][1], [lo, hi][k][2]];
         const ticks = [];
         const m = 0.16; // each edge keeps only its two ends: a bracket around the object
@@ -3558,8 +3614,9 @@
           const b = ballOf(lockedObj);
           // its kind and a sky catalogue's `info` text under the name
           const cat = categoryOf(lockedObj), info = lockedObj.inst?.info;
-          rows.push(`<div class="row lock"><span>◎ ${hudText(lockedObj.name ?? lockedObj.id)}${cat ? ` <i class="cat">${hudText(cat)}</i>` : ''}</span></div>${info ? `<div class="row info"><span>${hudText(info)}</span></div>` : ''}<div class="row"><span>wasdrf orbit · Tab next · Esc free</span></div>`);
+          rows.push(`<div class="row lock"><span>◎ ${unitPath(lockedObj) ? `${hudText(groupLeaf(unitPath(lockedObj)))} <i class="cat">group</i>` : hudText(lockedObj.name ?? lockedObj.id)}${cat ? ` <i class="cat">${hudText(cat)}</i>` : ''}</span></div>${info ? `<div class="row info"><span>${hudText(info)}</span></div>` : ''}<div class="row"><span>wasdrf orbit · Tab next · Esc free</span></div>`);
         } else rows.push('<div class="row"><span>T target</span></div><div class="row"><span>&nbsp;</span></div>');
+        if (scope.length) rows.push(`<div class="row lock"><span>in group ${hudText(scope.join(' › '))} · Esc leaves</span></div>`);
         if (skyFrom && has(skyFrom)) rows.push(`<div class="row lock"><span>V line from ${hudText(skyFrom.name ?? skyFrom.id)} · V on another star · V on empty space: cancel</span></div>`);
         if (under) {
           const d = Math.hypot(...(aim ?? hit).point.map((c, i) => c - eye[i]));
@@ -3571,7 +3628,8 @@
             const starMap = !editing && allObjects().length >= 100 && allObjects().some((o) => o.name === 'Sun');
             between = `<div class="row"><span>to target</span><span>${starMap ? lyText(gap) : gap.toFixed(2)}</span></div>`;
           }
-          rows.push(`<div class="row"><b>${hudText(under.name ?? under.id)}</b><b>${space() ? lyText(d) : `${d.toFixed(2)}${editing ? ' m' : ''}`}</b></div><div class="row"><span>${aim ? 'aimed at its middle' : `${faces} faces`}</span><span>${under.id === locked ? 'target' : ''}</span></div>${between}`);
+          const ug = unitPath(under); // a group under the cross: its name, and how many objects it is
+          rows.push(`<div class="row"><b>${ug ? hudText(groupLeaf(ug)) : hudText(under.name ?? under.id)}</b><b>${space() ? lyText(d) : `${d.toFixed(2)}${editing ? ' m' : ''}`}</b></div><div class="row"><span>${aim ? 'aimed at its middle' : ug ? `group · ${unitOf(under).length} objects · Q inside` : `${faces} faces`}</span><span>${under.id === locked ? 'target' : ''}</span></div>${between}`);
         } else rows.push('<div class="row"><span>–</span></div><div class="row"><span>&nbsp;</span></div>');
         hudEl.innerHTML = rows.join('');
         {
@@ -4947,7 +5005,7 @@
         const t = lockedObject();
         if (t) {
           const b = brushOf(t); // in the store M takes the target as the model for M in the build (the other engine)
-          parent.postMessage({ type: 'brush', name: b.name, mesh: b.mesh }, location.origin);
+          parent.postMessage({ type: 'brush', name: b.name, mesh: b.mesh, ...(b.parts ? { parts: b.parts } : {}) }, location.origin);
           return;
         }
       } else if (brush && !solo) return putBrush();
@@ -5155,7 +5213,7 @@
     const shortId = () => Math.random().toString(36).slice(2, 6).padEnd(4, '0'); // prism-{id}
     const uid = (name) => `${name}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const create = (name, mesh) => {
-      const obj = { id: uid(name), name, mesh };
+      const obj = { id: uid(name), name, mesh, ...(scope.length ? { group: groupJoin(scope) } : {}) }; // (made inside an entered group: it belongs to it)
       history.push(() => erase(obj));
       if (col && sceneName === 'build') {
         hostObjects.push({ ...obj, host: true });
@@ -5182,11 +5240,20 @@
       if (obj.host) save(obj, () => col.doc(obj.id).set(docOf(obj)));
       rebuild();
     };
+    // Shift+X: the unit under the cross goes (a group with everything in it), one undo step
     const remove = () => {
       const o = hitObj();
       if (!o) return;
-      erase(o);
-      history.push(() => has(o) || restore(o));
+      const list = unitOf(o);
+      asOneStep(() =>
+        list.forEach((m) => {
+          erase(m);
+          history.push(() => has(m) || restore(m));
+        }),
+      );
+      const gone = new Set(list.map((m) => m.id));
+      picked = picked.filter((id) => !gone.has(id));
+      if (list.length > 1) sceneNote(`group ${hudText(groupLeaf(unitPath(o)))} deleted: ${list.length} objects · U brings it back`);
       refocusEdit(); // the object being edited may be the one that was deleted
       redraw();
     };
@@ -5499,6 +5566,7 @@
     const centroid = (ps) => ps.reduce((s, p) => s.map((c, i) => c + p[i] / ps.length), [0, 0, 0]);
     const addScene = async ({ objects: raw, palette: extra, prototypes, start, cloud: points, cloudProtos, vehicle: ride, figures, skyLines, paths, joints: rawJoints, backdrop }) => {
       if (backdrop !== undefined) sceneBackdrop = backdrop; // (a sky far behind a ground scene, in the headset)
+      if (scope.length) ((scope = []), rebuild()); // a scene comes in at the top, not into the entered group
       const madeIds = new Map(); // name -> id of the objects made by this load (for the joints)
       loaderStep(`building ${raw.length} objects`);
       await new Promise((r) => requestAnimationFrame(() => r()));
@@ -6023,7 +6091,7 @@
           toggleStore(false);
           focusPane(false);
         } else if (d.type === 'drag-start' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          useBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh });
+          useBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) });
           document.body.classList.add('dropping');
           pointer = { x: d.x, y: d.y };
           redraw();
@@ -6036,9 +6104,9 @@
           dropBrush(d.x, d.y, over);
           focusPane(false);
         } else if (d.type === 'brush-place' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          placeBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh }); // gg in the store: a copy floats here, to be stuck down
+          placeBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) }); // gg in the store: a copy floats here, to be stuck down
         } else if (d.type === 'brush' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          useBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh });
+          useBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) });
           const label = sceneBtn.querySelector('span');
           label.textContent = `M: ${brush.name}`;
           setTimeout(() => (label.textContent = 'store'), 1400);
@@ -6054,7 +6122,45 @@
     // next to the place button names it; a click on the chip goes back to the plain prism.
     let brush = null; // { name, mesh } with the base middle at the origin
     const brushChip = document.getElementById('brush');
-    const brushOf = (o, origin = baseCentre(o.mesh)) => ({ name: o.name.replace(/-[a-z0-9]{4}$/, ''), mesh: shifted(o.mesh, origin.map((c) => -c)) });
+    // the parts of a model that is more than one object (a group, a selection): each with its mesh through f and its place in
+    // the group tree, counted from its unit; putParts makes them again elsewhere, as new groups
+    const partsOf = (objs, f = (m) => m) =>
+      objs.map((m) => {
+        const k = unitPath(m);
+        return { name: m.name, mesh: f(m.mesh), ...(k ? { group: groupJoin(groupPath(m.group).slice(groupPath(k).length - 1)) } : {}) };
+      });
+    const partsIn = (v) => (Array.isArray(v) && v.length > 1 && v.every((q) => Array.isArray(q?.mesh?.positions) && Array.isArray(q?.mesh?.faces)) ? v.slice(0, 2000).map((q) => ({ name: String(q.name ?? 'part').slice(0, 64), mesh: q.mesh, ...(typeof q.group === 'string' && q.group ? { group: q.group.slice(0, 400) } : {}) })) : undefined);
+    const groupRenamer = () => {
+      const taken = groupNames(allObjects().map((o) => o.group));
+      const names = new Map();
+      return (n) => {
+        if (!names.has(n)) {
+          const fresh = freshGroup(taken, n.replace(/-\d+$/, '') || 'group');
+          taken.add(fresh);
+          names.set(n, fresh);
+        }
+        return names.get(n);
+      };
+    };
+    const putParts = (parts, f) => {
+      const rename = groupRenamer();
+      return parts.map((q) => {
+        const made = create(`${q.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, f(q.mesh));
+        const x = live(made) ?? made;
+        const g = groupJoin([...scope, ...groupPath(q.group).map(rename)]);
+        if (g) x.group = g;
+        if (x.host && g) save(x, () => col.doc(x.id).set(docOf(x)));
+        return x;
+      });
+    };
+    // the model M puts down, from the unit under the target: one object, or a group with all its parts
+    const brushOf = (o, origin) => {
+      const unit = unitOf(o);
+      if (!unitPath(o)) return { name: o.name.replace(/-[a-z0-9]{4}$/, ''), mesh: shifted(o.mesh, (origin ?? baseCentre(o.mesh)).map((c) => -c)) };
+      const whole = merge(...unit.map((m) => m.mesh));
+      const back = (origin ?? baseCentre(whole)).map((c) => -c);
+      return { name: groupLeaf(unitPath(o)), mesh: shifted(whole, back), parts: partsOf(unit, (m) => shifted(m, back)) };
+    };
     const setBrush = (o) => useBrush(o ? brushOf(o) : null);
     const useBrush = (b) => {
       brush = b;
@@ -6073,6 +6179,7 @@
       }
       // the base middle lies on the surface, and the model's up turns to the surface's normal (the shortest turn, so it keeps its heading)
       let mesh = brush.mesh;
+      let turned = (m) => m; // (the same turn for every part of a group)
       const n = hit?.normal;
       if (n && Math.hypot(...n) > 0.5) {
         const [kx, ky, kz] = [n[2], 0, -n[0]]; // up x normal
@@ -6085,9 +6192,17 @@
           const d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - cs);
           return v.map((c, i) => c * cs + cr[i] * sn + k[i] * d);
         };
-        mesh = { ...mesh, positions: mesh.positions.map(turn) };
+        turned = (m) => ({ ...m, positions: m.positions.map(turn) });
+        mesh = turned(mesh);
       }
       const foot = at ?? [...fit.center];
+      const up = n && Math.hypot(...n) > 0.5 ? n.map((c) => c / Math.hypot(...n)) : [0, 1, 0];
+      if (brush.parts) {
+        // a group: every part is put down, grouped as it was (new group names), one undo step
+        const made = asOneStep(() => putParts(brush.parts, (m) => shifted(turned(m), foot)));
+        redraw();
+        return { obj: groupObj(made), foot, n: up };
+      }
       const made = create(`${brush.name}-${shortId()}`, shifted(mesh, foot));
       // an imported model's brush: the copy is an instance of the same prototype (it stays one while it is only moved, turned
       // about up or sized), and it keeps where it came from
@@ -6304,6 +6419,7 @@
       const q = toPanel(e);
       const s = ((q.x - g.from.x) * g.unit.x + (q.y - g.from.y) * g.unit.y) / g.perUnit;
       g.d = s;
+      if (g.verts === null) for (const x of g.others ?? []) x.obj.mesh = shifted(x.mesh0, g.dir.map((c) => c * s)); // (a group: the rest of it goes along)
       g.obj.mesh = g.verts === null ? shifted(g.mesh0, g.dir.map((c) => c * s)) : { ...g.mesh0, positions: g.mesh0.positions.map((q, k) => (g.verts.includes(k) ? q.map((c, i) => c + g.dir[i] * s) : q)) };
       rebuild();
       redraw();
@@ -6317,8 +6433,17 @@
       // a moved vertex turns the polygons it touches into triangles, so every face stays planar
       const mesh = g.verts === null ? obj.mesh : moveVertexSet(mesh0, g.verts.map((i) => [i, obj.mesh.positions[i]]));
       obj.mesh = mesh0;
-      change(obj, mesh); // one write for the whole drag
-      history.push(() => has(obj) && change(obj, mesh0));
+      // one write for the whole drag; a group: every member, one undo step
+      asOneStep(() => {
+        change(obj, mesh);
+        history.push(() => has(obj) && change(obj, mesh0));
+        for (const x of g.verts === null ? g.others ?? [] : []) {
+          const moved = x.obj.mesh;
+          x.obj.mesh = x.mesh0;
+          change(x.obj, moved);
+          history.push(() => has(x.obj) && change(x.obj, x.mesh0));
+        }
+      });
     };
 
     // Edit mode (Q): draw on the object under the cross. V puts points on its surface (or on a vertex that is already
@@ -6496,6 +6621,7 @@
     let wasEmpty = false; // the scene was empty when the edit began (the first cube): coming back must frame the cube, not the empty stage
     const enterEdit = () => {
       let o = hitObj() ?? lockedObject() ?? null;
+      if (o && unitPath(o)) return enterGroup(unitPath(o)); // Q on a group goes inside it (Q on one of its parts then edits that)
       if (!o) {
         // nothing under the cross and no target: a new 1 x 1 x 1 m cube of the selected material, standing on the bench
         wasEmpty = !scene.positions.length;
@@ -6971,13 +7097,13 @@
         return redraw();
       }
       const took = allObjects().filter((o) => {
-        if (!o.mesh?.positions?.length) return false;
+        if (!o.mesh?.positions?.length || !inScope(o)) return false;
         const lo = [0, 1, 2].map((k) => Math.min(...o.mesh.positions.map((q) => q[k])));
         const hi = [0, 1, 2].map((k) => Math.max(...o.mesh.positions.map((q) => q[k])));
         const pr = project(gcam, lo.map((c, k) => (c + hi[k]) / 2));
         return pr.depth > 0 && insidePoly(poly, pr);
       });
-      const ids = took.map((o) => o.id);
+      const ids = unitsOf(took).map((o) => o.id); // (a member taken: its whole group is)
       picked = sh.add ? [...picked, ...ids.filter((id) => !picked.includes(id))] : ids;
       noteObj(picked.length ? `${picked.length} selected · G, G G, R, S move them together · Esc clears` : '');
       redraw();
@@ -7972,19 +8098,19 @@
       charNote(`forgot “${name}”`);
     });
     // the members of a placed character (its group); the frame (foot, yaw, size) of a placed character, from its body instance
-    const charMembers = (group) => allObjects().filter((o) => o.modular && o.group === group);
+    const charMembers = (group) => allObjects().filter((o) => o.modular && groupLeaf(o.group) === group);
     const charFrame = (members) => {
       const i = members.find((o) => o.inst)?.inst;
       if (i) return { at: [...i.at], yaw: i.rot?.[1] ?? 0, scale: i.scale };
       return { at: baseCentre(merge(...members.map((o) => o.mesh))), yaw: 0, scale: 1 };
     };
     // the objects of a character: one instance per module, grouped under `group` (no undo step of its own: in asOneStep)
-    const mcCreate = (spec, group, frame) => {
+    const mcCreate = (spec, group, frame, under = scope) => {
       mcMats();
       const sc = mc.compose.characterScene(mc.lib, spec, { at: frame.at.map((v) => +v.toFixed(5)), yaw: +frame.yaw.toFixed(5), scale: frame.scale });
       return sc.objects.map((o) => {
         const made = create(`${group}.${o.name.split('/')[1]}`, instantiate(sc.prototypes[o.proto].lods[0], placement(o)));
-        Object.assign(live(made) ?? made, { group, modular: { spec: sc.metadata.modularCharacter.spec, name: group }, inst: { ...o, key: o.proto, proto: sc.prototypes[o.proto], level: 0 } });
+        Object.assign(live(made) ?? made, { group: groupJoin([...under, group]), modular: { spec: sc.metadata.modularCharacter.spec, name: group }, inst: { ...o, key: o.proto, proto: sc.prototypes[o.proto], level: 0 } });
         return live(made) ?? made;
       });
     };
@@ -8042,12 +8168,13 @@
       const old = charMembers(group);
       if (!old.length) return false;
       const frame = charFrame(old);
+      const under = groupPath(old[0].group).slice(0, -1); // (it stays in the group it is in)
       asOneStep(() => {
         for (const o of old) {
           erase(o);
           history.push(() => has(o) || restore(o));
         }
-        mcCreate(mc.compose.selectionOf(mc.lib, spec), group, frame);
+        mcCreate(mc.compose.selectionOf(mc.lib, spec), group, frame, under);
       });
       redraw();
       return true;
@@ -8189,10 +8316,8 @@
       xfCancel();
       placing = null;
       if (pl.created) {
-        for (const o of pl.obj.members ?? [pl.obj]) {
-          erase(o);
-          history.pop(); // (its create step)
-        }
+        for (const o of pl.obj.members ?? [pl.obj]) erase(o);
+        history.pop(); // (its create step: one, also for a group)
       }
       noteEdit('placing cancelled');
       redraw();
@@ -8207,23 +8332,41 @@
       xfConfirm();
       return pl;
     };
+    // Copies of objects, each a new object with the same shape, lines, words and source. A copied group is a new group beside
+    // the original (the groups inside it are copied too, all under new names); an object that is its own unit stays where it is.
+    const copyObjs = (objs) => {
+      const rename = groupRenamer();
+      return objs.map((stale) => {
+        const src = live(stale) ?? stale;
+        const m = src.mesh;
+        const k = unitPath(src);
+        const group = k ? groupCopied(src.group, k, rename) : src.group;
+        const leaf = groupLeaf(src.group), leafNow = groupLeaf(group);
+        const name = leaf && leaf !== leafNow && src.name.startsWith(`${leaf}.`) ? `${leafNow}${src.name.slice(leaf.length)}` : `${src.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`;
+        const made = create(name, { ...m, positions: m.positions.map((q) => [...q]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) });
+        if (src.wire?.length) change(made, made.mesh, structuredClone(src.wire));
+        const c = live(made) ?? made;
+        if (group) c.group = group;
+        else delete c.group;
+        if (src.text !== undefined) Object.assign(c, { text: src.text, textFrame: structuredClone(src.textFrame) }); // a copy of a text model is a text model
+        if (src.inst) c.inst = { ...src.inst }; // (an instance's copy: the same prototype)
+        if (src.asset) c.asset = src.asset;
+        if (src.modular && k && inGroup(src.group, k)) c.modular = { ...src.modular, name: groupLeaf(group) === leafNow && src.modular.name === leaf ? leafNow : src.modular.name };
+        if (c.host) save(c, () => col.doc(c.id).set(docOf(c)));
+        return c;
+      });
+    };
     // Ctrl+D: kept, and a copy of it floats on
     const placeCopy = () => {
       if (!placing || !xf) return;
       placeCarry();
       const pl = placeDone();
-      const copyOf = (src) => {
-        const m = src.mesh;
-        const c = create(`${src.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, { ...m, positions: m.positions.map((q) => [...q]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) });
-        if (src.inst || src.asset || src.group) Object.assign(live(c) ?? c, { ...(src.inst ? { inst: { ...src.inst } } : {}), ...(src.asset ? { asset: src.asset } : {}) }); // (an imported model's copy: the same prototype, the same source)
-        return c;
-      };
       let copy;
       if (pl.obj.members) {
-        const copies = pl.obj.members.map((m) => copyOf(live(m) ?? m));
+        const copies = asOneStep(() => copyObjs(pl.obj.members));
         picked = copies.map((c) => c.id);
         copy = groupObj(copies);
-      } else copy = copyOf(live(pl.obj) ?? pl.obj);
+      } else copy = copyObjs([pl.obj])[0];
       startPlace(copy, { foot: pl.foot, n: pl.n, dist: Math.max(0.05, Math.hypot(...vsub(pl.foot, gcam.eye))), created: true, name: pl.name });
     };
     // a model chosen in the store with gg (its foot at the origin, up +y): a copy floats in the build
@@ -8231,6 +8374,11 @@
       useBrush(b);
       const dist = Math.max(0.5, Math.hypot(...vsub(fit.center, gcam?.eye ?? [0, 0, 5])) * 0.6);
       const at = rayPoint(dist) ?? [...fit.center];
+      if (b.parts) {
+        const made = asOneStep(() => putParts(b.parts, (m) => shifted(m, at)));
+        picked = made.map((o) => o.id);
+        return startPlace(groupObj(made), { foot: at, n: [0, 1, 0], dist, created: true, name: b.name });
+      }
       const copy = create(`${b.name}-${shortId()}`, shifted(b.mesh, at));
       startPlace(copy, { foot: at, n: [0, 1, 0], dist, created: true, name: b.name });
     };
@@ -8258,7 +8406,7 @@
     // O: the selection, the target or the object under the cross is no longer aimed at (pickable: false) or is again; the pointer
     // sees through it, so you can work inside it (a clear block of water or jelly). Shift+O makes every object aimable again.
     const togglePickable = (all = false) => {
-      const list = all ? allObjects().filter((o) => o.pickable === false) : pickedObjs().length ? pickedObjs() : [lockedObject() ?? hitObj()].filter(Boolean);
+      const list = all ? allObjects().filter((o) => o.pickable === false) : unitsOf(pickedObjs().length ? pickedObjs() : [lockedObject() ?? hitObj()].filter(Boolean));
       if (!list.length) return sceneNote(all ? 'every object can be aimed at' : 'O: nothing under the cross, no target, no selection');
       const off = all ? false : list.some((o) => o.pickable !== false);
       const was = list.map((o) => [o, o.pickable]);
@@ -8278,15 +8426,19 @@
       sceneNote(off ? `${list.length === 1 ? hudText(list[0].name ?? list[0].id) : `${list.length} objects`}: not aimed at (O again, or Shift+O for all)` : `${list.length} object${list.length > 1 ? 's' : ''} can be aimed at again`);
       redraw();
     };
+    // Ctrl+D: a copy of the unit under the cross (an object, or a group with everything in it), grabbed at once
     const duplicate = () => {
       const src = editing ?? pointedObject();
       if (!src) return;
+      const unit = editing ? [src] : unitOf(src);
       if (editing) leaveEdit();
-      const m = src.mesh;
-      const copy = create(`${src.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, { ...m, positions: m.positions.map((q) => [...q]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) });
-      if (src.wire?.length) change(copy, copy.mesh, structuredClone(src.wire));
-      if (src.text !== undefined) Object.assign(live(copy) ?? copy, { text: src.text, textFrame: structuredClone(src.textFrame) }); // a copy of a text model is a text model
-      grabObject(copy, true);
+      if (unit.length > 1 || (unit[0] === (live(src) ?? src) && unitPath(src))) {
+        const copies = asOneStep(() => copyObjs(unit));
+        picked = copies.map((c) => c.id);
+        if (startGroup('grab')) ((barNote = 'copy · ' + barNote), showBar());
+        return;
+      }
+      grabObject(copyObjs([src])[0], true);
     };
     // Shift+X in edit mode with something selected deletes just that: a point takes the faces and lines that use it, a line the faces on
     // it (and the line itself), a face only itself. Nothing selected: it is the object under the cross that goes.
@@ -8491,12 +8643,13 @@
           const g = lastG;
           lastG = null;
           xfCancel();
-          if (EMBED && !o.members) {
+          if (EMBED) {
             const { foot, n } = footOf(o.mesh, g.point, g.normal);
             const turn = turnBetween(n, [0, 1, 0]);
-            const mesh = { ...o.mesh, positions: o.mesh.positions.map((q) => turn(vsub(q, foot))) };
-            parent.postMessage({ type: 'brush-place', name: o.name.replace(/-[a-z0-9]{4}$/, ''), mesh }, location.origin);
-            noteEdit(`${o.name}: place it in the build`);
+            const laid = (m) => ({ ...m, positions: m.positions.map((q) => turn(vsub(q, foot))) });
+            const label = o.members ? groupLeaf(unitPath(o.members[0])) ?? 'selection' : o.name.replace(/-[a-z0-9]{4}$/, '');
+            parent.postMessage({ type: 'brush-place', name: label, mesh: laid(o.mesh), ...(o.members ? { parts: partsOf(o.members.map((m) => live(m) ?? m), laid) } : {}) }, location.origin);
+            noteEdit(`${label}: place it in the build`);
           } else placeGrabbed(o, g.point, g.normal);
         }
         else if (e.key === 'ArrowUp' || e.key === 'PageUp') bevelSegments(1);
@@ -8620,7 +8773,7 @@
         // the pointer may sit anywhere along the arrow: measure from where it was grabbed
         const t0 = ((q.x - grab.a.x) * dx + (q.y - grab.a.y) * dy) / (len * len);
         const target = gizmo;
-        gdrag = { obj: target, verts: null, axis: grab.h.axis, from: { x: grab.a.x + dx * t0, y: grab.a.y + dy * t0 }, mesh0: target.mesh, dir: grab.h.dir, unit: { x: dx / len, y: dy / len }, perUnit: len / grab.h.L, d: 0 };
+        gdrag = { obj: target, verts: null, others: unitOf(target).filter((o) => o.id !== target.id).map((o) => ({ obj: o, mesh0: o.mesh })), axis: grab.h.axis, from: { x: grab.a.x + dx * t0, y: grab.a.y + dy * t0 }, mesh0: target.mesh, dir: grab.h.dir, unit: { x: dx / len, y: dy / len }, perUnit: len / grab.h.L, d: 0 };
         stage.setPointerCapture(e.pointerId);
         return;
       }
@@ -8683,6 +8836,12 @@
       const t = !editing && !xf ? pointedObject() : null;
       if (t?.text !== undefined) return askText({ fix: t, text: t.text }); // a double click on a text model: change its words
       if (space()) return travelTo(); // in a star map the whole-scene framing would throw the ship light years away: target instead
+      if (!editing && !xf) {
+        // a double click on a group goes inside it; beside the entered group it comes out
+        const u = hitObj();
+        if (u && unitPath(u)) return enterGroup(unitPath(u));
+        if (!u && scope.length) return void leaveGroup();
+      }
       reset();
     });
     stage.addEventListener('contextmenu', (e) => {
@@ -8908,9 +9067,9 @@
       g.eyeY = (Number.isFinite(fl) ? fl : 0) + g.walk.eyeHeight;
       redraw();
     };
-    // ---- Mechanics: groups and joints (src/joints.ts). A group (o.group, a name) moves as one: G on any of them takes them all
-    // (as a B selection). Ctrl+G groups the B selection (named group-1, group-2, …; the AI can name them over MCP), Ctrl+Shift+G
-    // ungroups the selection's groups (or the pointed one's). Joints come from a scene (the MCP connect tool): a holder (a) carries
+    // ---- Mechanics: groups and joints (src/joints.ts). A group is a unit (see unitOf above): G on any of its objects takes it all
+    // (as a B selection). Ctrl+G groups the B selection's units, also groups, into a new group (named group-1, group-2, …; the AI
+    // can name them over MCP), Ctrl+Shift+G breaks the selection's groups (or the pointed one) up, one level. Joints come from a scene (the MCP connect tool): a holder (a) carries
     // what it holds (b) rigidly: glue both ways, pivot / hinge / rail one way; a held part moves only as its joint allows: G on it
     // turns a hinge (round its line) or a pivot (round the view's axis through it, X Y Z lock a world axis), or slides a rail, inside
     // the limits; a click or Enter keeps it (one U step), Esc takes it back. A spring's held part is not carried: each frame it is
@@ -8924,7 +9083,7 @@
           return { ...j, a: a.name, b: b.name, ...(j.spring ? { spring: { ...j.spring, object: sp?.name ?? j.spring.object } } : {}) };
         })
         .filter(Boolean);
-    const linkedNow = () => allObjects().map((o) => ({ name: o.id, group: o.group }));
+    const linkedNow = () => unitsFor(allObjects().map((o) => ({ name: o.id, group: o.group })), scope); // (every object's group: its unit)
     const liveJoints = () => joints.filter((j) => has({ id: j.a }) && has({ id: j.b }));
     // the objects that move with these when they are moved freely (their groups, what is glued to them, what they hold)
     const withCarried = (objs) => {
@@ -8934,36 +9093,64 @@
       const ids = carriedBy(objs.map((o) => o.id), linkedNow(), js);
       return ids.map((id) => allObjects().find((o) => o.id === id)).filter(Boolean);
     };
-    let groupCount = 0;
-    const setGroup = (list, g) => {
-      const before = list.map((o) => [o, o.group]);
-      history.push(() => before.forEach(([o, was]) => { const x = live(o); if (x) { if (was) x.group = was; else delete x.group; if (x.host) save(x, () => col.doc(x.id).set(docOf(x))); } }));
-      for (const o of list) {
-        const x = live(o) ?? o;
+    // the tree changes: [[object, its new `group`, its `modular` from now on]]; one undo step
+    const setGroups = (pairs) => {
+      const put = (o, g, mod) => {
+        const x = live(o);
+        if (!x) return;
         if (g) x.group = g;
         else delete x.group;
+        if (mod) x.modular = mod;
+        else delete x.modular;
         if (x.host) save(x, () => col.doc(x.id).set(docOf(x)));
-      }
+      };
+      const before = pairs.map(([o]) => [o, o.group, o.modular]);
+      history.push(() => (before.forEach(([o, g, mod]) => put(o, g, mod)), rebuild(), redraw()));
+      pairs.forEach(([o, g, mod]) => put(o, g, mod));
+      rebuild();
     };
+    // Ctrl+G: the selected units (objects and groups) become one new group, made where they are (inside the entered group)
     const groupNow = () => {
-      const list = pickedObjs();
-      if (list.length < 2) return sceneNote('Ctrl+G: select at least two objects with B first');
-      const used = new Set(allObjects().map((o) => o.group).filter(Boolean));
-      let g;
-      do g = `group-${++groupCount}`; while (used.has(g));
-      setGroup(list, g);
-      noteObj(`${g}: ${list.length} objects move as one (G on any of them) · Ctrl+Shift+G ungroups`);
+      const list = unitsOf(pickedObjs().filter(inScope));
+      const units = new Set(list.map((o) => unitPath(o) ?? o.id));
+      if (units.size < 2) return sceneNote('Ctrl+G: select at least two things with B first (objects or groups)');
+      const g = freshGroup(groupNames(allObjects().map((o) => o.group)));
+      setGroups(list.map((o) => [o, groupInto(o.group, scope, g), o.modular]));
+      picked = list.map((o) => o.id);
+      noteObj(`${g}: ${units.size} things are one group (G takes it, Q or a double click goes inside) · Ctrl+Shift+G ungroups`);
       redraw();
     };
+    // Ctrl+Shift+G: the selected groups (or the one under the cross) are broken up, one level: what was directly in them is on
+    // its own again, the groups inside stay groups. A character broken up is plain objects from then on.
     const ungroupNow = () => {
       const from = pickedObjs().length ? pickedObjs() : [pointedObject()].filter(Boolean);
-      const names = new Set(from.map((o) => o.group).filter(Boolean));
-      if (!names.size) return sceneNote('Ctrl+Shift+G: no group in the selection or under the cross');
-      const list = allObjects().filter((o) => names.has(o.group));
-      setGroup(list, null);
+      const paths = [...new Set(from.map(unitPath).filter(Boolean))];
+      if (!paths.length) return sceneNote('Ctrl+Shift+G: no group in the selection or under the cross');
+      const pairs = paths.flatMap((k) => allObjects().filter((o) => inGroup(o.group, k)).map((o) => [o, groupWithout(o.group, k), o.modular?.name === groupLeaf(k) ? null : o.modular]));
+      setGroups(pairs);
       picked = [];
-      noteObj(`ungrouped ${[...names].join(', ')}: ${list.length} objects move on their own again`);
+      noteObj(`ungrouped ${paths.map(groupLeaf).join(', ')}: ${new Set(pairs.map(([o]) => unitPath(live(o) ?? o) ?? o.id)).size} things are on their own again`);
       redraw();
+    };
+    // Q or a double click on a group: inside it its parts are the units; the rest of the scene fades and the pointer goes through it
+    const enterGroup = (path) => {
+      scope = groupPath(path);
+      picked = [];
+      gizmo = null;
+      rebuild();
+      noteObj(`inside group ${hudText(groupLeaf(path))}: its parts are on their own here · Esc, or a double click beside it, leaves`);
+      redraw();
+    };
+    const leaveGroup = () => {
+      if (!scope.length) return false;
+      const was = scope.at(-1);
+      scope = scope.slice(0, -1);
+      picked = [];
+      gizmo = null;
+      rebuild();
+      noteObj(`left group ${hudText(was)}${scope.length ? ` · in ${hudText(scope.at(-1))}` : ''}`);
+      redraw();
+      return true;
     };
     // a held part: G turns or slides it as its joint allows (jdrag)
     let jdrag = null; // { j, a, b, moved: [{ obj, mesh0 }], s0, c, a0, acc, axis, lock, value }
@@ -9182,7 +9369,7 @@
           // a group, or what is glued to it / held by it: they move as one (as a B selection)
           picked = along.map((x) => x.id);
           lastG = under && picked.includes(under.id) ? { t: performance.now(), id: 'group', point: [...h.point], normal: [...h.normal] } : null;
-          noteObj(`${o.group ? `group ${o.group}` : `${o.name} and what is joined to it`} · ${picked.length} objects · Ctrl+Shift+G ungroups`);
+          noteObj(unitPath(o) ? `group ${hudText(groupLeaf(unitPath(o)))} · ${picked.length} objects · Q goes inside · Ctrl+Shift+G ungroups` : `${o.name} and what is joined to it · ${picked.length} objects`);
           startGroup('grab');
           return;
         }
@@ -9210,6 +9397,11 @@
         e.preventDefault();
         if (selecting) endSelect(null);
         else ((picked = []), noteObj(''), redraw());
+        return;
+      }
+      if (!editing && e.key === 'Escape' && scope.length && !picking && !boolPair) {
+        e.preventDefault(); // Esc leaves the entered group (one level)
+        leaveGroup();
         return;
       }
       const fk = !e.ctrlKey && !e.metaKey && !e.altKey && (!editing || e.shiftKey) && FLY_KEYS[e.key.toLowerCase()];
@@ -9510,7 +9702,7 @@
       '?': { cap: '?', sub: 'help', cat: 'slate', text: 'The help page: modes, keys and the screen. It links to this keyboard map.' },
       backspace: { cap: '⌫', sub: 'undo', cat: 'slate', w: 2.2, title: 'Backspace', text: 'Undo the last change (same as U).' },
       tab: { cap: 'Tab', sub: 'next', cat: 'teal', w: 1.6, title: 'Tab', text: 'Targets the object under the cross (like T).', target: 'Next target; Shift+Tab: the previous one. The camera frames it, however small or far.' },
-      q: { cap: 'Q', sub: 'edit', cat: 'red', text: 'Edit mode on the object under the cross (or the target). With neither: a new 1 m cube of the selected material. Again: leave.' },
+      q: { cap: 'Q', sub: 'edit', cat: 'red', text: 'Edit mode on the object under the cross (or the target). On a group: goes inside it (its parts are on their own there, the rest fades; Esc or a double click beside it comes out). With neither: a new 1 m cube of the selected material. Again: leave.' },
       w: { cap: 'W', sub: 'fwd', cat: 'cream', text: 'Fly forward. Every press is one speed step; S slows down and reverses.', target: 'Closer to the target (stops at its surface).', edit: 'Only with Shift while editing.' },
       e: { cap: 'E', sub: 'edges', cat: 'cream', text: 'Edges and points on or off.', edit: 'Extrude the selection and grab it at once: a point (1) becomes a line, a line (2) becomes a face, a face (3) is pushed out along its normal. Move the pointer, or type metres; X Y Z lock an axis.' },
       r: { cap: 'R', sub: 'up', cat: 'cream', text: 'Fly up (speed steps).', target: 'Swing up over the target.', edit: 'Rotate the selection: about the middle of points or faces; with a selected line the line is the axis. X, Y or Z turns about that world axis, a typed number is degrees. (Shift+R flies up.)' },
@@ -9524,7 +9716,7 @@
       s: { cap: 'S', sub: 'back', cat: 'cream', text: 'Fly back (speed steps).', target: 'Farther from the target.', edit: 'Scale the selection about its centre; X, Y or Z scales along that world axis only, a typed number is the factor. (Shift+S flies back.)' },
       d: { cap: 'D', sub: 'right', cat: 'cream', text: 'Fly right (speed steps).', target: 'Swing right round the target.', edit: 'Only with Shift while editing.' },
       f: { cap: 'F', sub: 'down', cat: 'cream', text: 'Fly down (speed steps).', target: 'Swing down under the target.', edit: 'Fill: the selected points (or the points of the selected lines) become one new face. (Shift+F flies down.)' },
-      g: { cap: 'G', sub: 'grab', cat: 'red', text: 'Grab the target (T) or the object under the cross with the pointer; X, Y or Z locks it to a world axis, a typed number is metres. Click or Enter confirms, Esc cancels. Ctrl+D first makes a copy and grabs that.', edit: 'Grab: moves the selection with the pointer; X, Y or Z locks it to a world axis, a typed number is metres. Click or Enter confirms, Esc cancels.' },
+      g: { cap: 'G', sub: 'grab', cat: 'red', text: 'Grab the target (T) or the object under the cross with the pointer; X, Y or Z locks it to a world axis, a typed number is metres. Click or Enter confirms, Esc cancels. A group goes as one (G G places it, R and S turn and size it). Ctrl+D first makes a copy and grabs that. Ctrl+G groups the selection (B), also groups into a group; Ctrl+Shift+G ungroups one level.', edit: 'Grab: moves the selection with the pointer; X, Y or Z locks it to a world axis, a typed number is metres. Click or Enter confirms, Esc cancels.' },
       9: { cap: '9', sub: 'gpu', cat: 'teal', text: 'Switch between the SVG view and the WebGPU view.' },
       j: { cap: 'J', sub: 'pose', cat: 'red', text: 'Pose mode on the figure under the cross (or the target): 1 rest, 2 T, 3 wave, 4 sit, 5 phone, 6 walk, 7 run; Enter keeps the pose (one U takes it back), J or Esc leaves and the figure goes back as it was.' },
       h: { cap: 'H', sub: 'gizmo', cat: 'red', text: 'Move gizmo on the object under the cross: 1st H world axes, 2nd H its own axes, 3rd H off. Drag an arrow to move it.' },
@@ -9535,7 +9727,7 @@
       shift: { cap: 'Shift', sub: 'paint', cat: 'slate', w: 2.4, title: 'Shift', text: 'Shift+Tab: previous target. Painting is Ctrl+click (Cmd on a Mac).', edit: 'Shift+click adds to the selection or takes from it. Shift+W A S D R F fly (plain, they are edit keys).', run: false },
       y: { cap: 'Y', sub: 'text', cat: 'red', text: 'Text: type words, Enter puts them down: on the face under the cross (the first letter at the cross), or in front of the camera over empty space.', edit: 'T makes text in edit mode (on the selected face).' },
       z: { cap: 'Z', sub: 'zen', cat: 'slate', text: 'Zen: hide everything but the model. Z or Esc brings the panels back.' },
-      x: { cap: 'X', sub: 'del', cat: 'red', text: 'Shift+X deletes the object under the cross, in every mode (U brings it back). Alone, during G / S / R, X locks the axis to x.', edit: 'Shift+X deletes the selected points, lines or faces (a point takes its faces, a line the faces on it); with nothing selected, the object under the cross. During G / S: locks the axis to x.' },
+      x: { cap: 'X', sub: 'del', cat: 'red', text: 'Shift+X deletes the object under the cross, in every mode; a group goes whole (U brings it back). Alone, during G / S / R, X locks the axis to x.', edit: 'Shift+X deletes the selected points, lines or faces (a point takes its faces, a line the faces on it); with nothing selected, the object under the cross. During G / S: locks the axis to x.' },
       c: { cap: 'C', sub: 'glow', cat: 'teal', text: 'Glow: emitting materials light their surroundings as local lights (no shadows). With the light off, only they light the scene.' },
       v: { cap: 'V', sub: 'bar', cat: 'red', text: 'Spider bar: joins two surface points with a thin bar. In a star map (starship): a star line, a light yellow glowing bar from the centre of one object to the centre of another (V on the first, V on the second); the sky group\'s lines switch shows or hides them.', edit: 'In the lathe (6): puts a contour point on the face plane. Sketches a line from point to point on the surface (sketch mode, 5; Enter then makes faces and lines of the drawing). In saw mode (4): puts a saw point (two on one face: a cut square to it; three: a cut through the triangle).' },
       7: { cap: '7', sub: 'store', cat: 'teal', text: 'Open or close the store: a second 3D view on the left (a third of the width) with the loose objects (timber stock). The keys go to the view the pointer is over. In the store: target one (T) and press M, and it becomes the model M puts down in the build view.' },
@@ -10424,7 +10616,7 @@
           m.parts.map((p) => {
             const proto = protos.get(p.name);
             const o = create(m.parts.length > 1 ? `${group}.${p.name}` : `${base}-${shortId()}`, instantiate(proto.lods[0], { at, scale: 1 }));
-            Object.assign(live(o) ?? o, { inst: { at: [...at], scale: 1, key: `${key}/${p.name}`, proto, level: 0 }, asset, ...(group ? { group } : {}) });
+            Object.assign(live(o) ?? o, { inst: { at: [...at], scale: 1, key: `${key}/${p.name}`, proto, level: 0 }, asset, ...(group ? { group: groupJoin([...scope, group]) } : {}) });
             return live(o) ?? o;
           }),
         );
@@ -10736,9 +10928,10 @@
         picker: () => ({ ready: picker.ready, failed: picker.failed, busy: Boolean(picker.busy), ver: picker.ver, picks: picker.picks, ms: +picker.ms.toFixed(2), sceneMs: +picker.sceneMs.toFixed(1), restarts: picker.restarts, errors: [...picker.errors] }),
         sky: () => ({ live: liveSky.set.size, points: liveSky.n, cached: galaxyCache.size, cachedPoints, traced: traced.size, cloud: cloud?.n ?? 0, ms: +drawMs.toFixed(1), rebuilds, faces: scene.faces.length }),
         open: (data) => loadScene(data, true),
-        drop: (name, mesh, x, y) => (useBrush({ name, mesh }), dropBrush(x, y)), // (the old drag and drop's landing)
-        placeBrush: (name, mesh) => placeBrush({ name, mesh }), // like gg on a model in the store
-        select: (names) => ((picked = allObjects().filter((o) => names.includes(o.name)).map((o) => o.id)), redraw(), picked.length), // like B round those objects
+        drop: (name, mesh, x, y, parts) => (useBrush({ name, mesh, parts: partsIn(parts) }), dropBrush(x, y)), // (the old drag and drop's landing)
+        placeBrush: (name, mesh, parts) => placeBrush({ name, mesh, parts: partsIn(parts) }), // like gg on a model in the store (parts: a group)
+        brushOf: (name) => brushOf(allObjects().find((o) => o.name === name)), // the model M would take from the store: a group comes with its parts
+        select: (names) => ((picked = unitsOf(allObjects().filter((o) => names.includes(o.name))).map((o) => o.id)), redraw(), picked.length), // like B round those objects (a member: its whole group)
         place: () => placing && { phase: placing.phase, steps: placing.steps.length, kind: xf?.kind, foot: placing.foot.map((v) => +v.toFixed(3)), n: placing.n.map((v) => +v.toFixed(3)), name: placing.name }, // like opening a scene file: its palette (screens, scene screens) comes too
         screens: () => ({ mode: ui.render.mode, gpu: Boolean(gpu), kind: ui.render.kind, iframes: screenFrames.size, spots: [...sceneSpots].map(([addr, s]) => ({ addr, ready: s.ready, error: s.error })) }),
         // the character panel (modular characters): place(selection | example id, at, yaw, name) -> its group name, the placed
@@ -10777,7 +10970,14 @@
         // put the eye at a point of the scene (fly view), looking along yaw / pitch (degrees)
         eye: (x, y, z, yawDeg, pitchDeg) => lookFrom([x, y, z], yawDeg, pitchDeg),
         joints: () => liveJoints().map((j) => ({ name: j.name, type: j.type, now: jointNow(j, allObjects().find((o) => o.id === j.a).mesh, allObjects().find((o) => o.id === j.b).mesh) })),
-        groups: () => Object.fromEntries([...new Set(allObjects().map((o) => o.group).filter(Boolean))].map((g) => [g, allObjects().filter((o) => o.group === g).map((o) => o.name)])),
+        // every group (of every level) with all the objects in it; the tree; the entered group; going in and out (as Q / Esc)
+        groups: () => Object.fromEntries([...groupNames(allObjects().map((o) => o.group))].map((g) => [g, allObjects().filter((o) => groupPath(o.group).includes(g)).map((o) => o.name)])),
+        groupTree: () => groupTree(allObjects().map((o) => ({ name: o.name, group: o.group }))),
+        scope: () => [...scope],
+        enterGroup: (name) => { const o = allObjects().find((x) => groupPath(x.group).includes(name)); if (!o) return null; const p = groupPath(o.group); enterGroup(p.slice(0, p.indexOf(name) + 1).join('/')); return [...scope]; },
+        leaveGroup: () => (leaveGroup(), [...scope]),
+        picked: () => pickedObjs().map((o) => o.name),
+        marks: () => lastMarks.map((m) => ({ name: m.name, color: m.color, lines: m.lines.length })),
         centre: (name) => { const o = allObjects().find((x) => x.name === name); if (!o || !gcam) return null; const a = project(gcam, bounds(o.mesh).center); return { x: a.x + drawing.left, y: a.y + drawing.top }; }, // (client pixels)
         jdrag: () => jdrag && { b: jdrag.b.name, type: jdrag.j.type, value: jdrag.value },
         game: () => game && { name: game.name, mode: game.mode, pos: game.pos.map((v) => +v.toFixed(3)), eyeY: +game.eyeY.toFixed(3), ship: game.ship, yaw, pitch, bridge: !bridgeCanvas.hidden },
@@ -10803,7 +11003,7 @@
         for (const i of f.v) h = (Math.imul(h, 31) + i) | 0;
         h = (Math.imul(h, 31) + (f.mat ? f.mat.length : 0) + (f.color ? parseInt(f.color.slice(1), 16) || 0 : 0)) | 0;
       }
-      return `${o.name}|${o.mesh.positions.length}|${o.mesh.faces.length}|${o.wire ? JSON.stringify(o.wire).length : 0}|${h}`;
+      return `${o.name}|${o.group ?? ''}|${o.mesh.positions.length}|${o.mesh.faces.length}|${o.wire ? JSON.stringify(o.wire).length : 0}|${h}`;
     };
     const applyScene = (data) => {
       if (EMBED || SHOW) return; // the store and a scene screen have their own objects
@@ -10822,7 +11022,7 @@
         }
       }
       if (palChanged) syncPalette();
-      const next = (data.objects ?? []).map((o, n) => ({ id: o.id ?? o.name ?? `o${n}`, name: o.name ?? `o${n}`, mesh: o.mesh, wire: o.wire, host: true, ...(o.pickable === false ? { pickable: false } : {}) }));
+      const next = (data.objects ?? []).map((o, n) => ({ id: o.id ?? o.name ?? `o${n}`, name: o.name ?? `o${n}`, mesh: o.mesh, wire: o.wire, host: true, ...(o.pickable === false ? { pickable: false } : {}), ...(typeof o.group === 'string' && o.group ? { group: o.group } : {}) })); // (the groups come along: a group of the MCP scene is one unit here too)
       // db snapshots hand out every document again (also the echo of our own write): an object whose content did not
       // change stays the same instance, so its mesh and its GPU vertices are kept, and an unchanged scene is not rebuilt
       let unchanged = data.rev === 'db' && next.length === hostObjects.length;

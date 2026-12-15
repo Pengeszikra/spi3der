@@ -58,13 +58,13 @@ console.log('png bytes', png.length, 'ALL OK');
 // group source: the whole pine
 const four = bm.run({ from: one.open_url, steps: [
   { tool: 'instance', args: { name: 'P', source: 'Pine', copies: [{ at: [10, 0, 0] }, { at: [-10, 0, 3], scale: 1.3, rotate_y: 20 }] } },
-  { tool: 'transform', args: { name: 'P-1.Trunk', move: [0, 0, 2] } },
+  { tool: 'transform', args: { name: 'P-1', move: [0, 0, 2] } },
   { tool: 'list' },
 ], render: 'none' }, ctx);
 assert.equal(four.failed, 0, JSON.stringify(four.steps));
 const d4 = unpack(/#scene=(.*)/.exec(four.open_url)[1]);
 const names4 = d4.objects.map(o => o.name);
 assert.ok(names4.includes('P-2.R3') && d4.objects.find(o => o.name === 'P-2.R3').group === 'P-2');
-// moving one member moved its whole group (P-1.*): those are now plain, P-2 still compact
+// moving the group (by its name, like one object) moved every member (P-1.*): those are now plain, P-2 still compact
 assert.ok(d4.objects.find(o => o.name === 'P-1.R2').mesh && d4.objects.find(o => o.name === 'P-2.R2').proto);
 console.log('group source:', JSON.stringify(four.steps[0].result), 'GROUP OK');
