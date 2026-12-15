@@ -1,24 +1,72 @@
 # Building
 
-| Key | Action |
-|---|---|
-| M | Put a prism down at the cross (over empty space it is shot out and flies), or a copy of the model chosen in the store |
-| Shift+X | Delete the object under the cross (every mode; Delete too). In edit mode with something selected it deletes just that: a point with the faces and lines that use it, a line with the faces on it, a face alone |
-| G | Grab the target (T) or the object under the cross: it follows the pointer; X, Y or Z locks an axis, type metres, click or Enter confirms, Esc cancels |
-| Ctrl+D | Duplicate: a copy (a new model, not an instance) that is grabbed at once, so you can move it right away |
-| U, Backspace | Undo |
-| V | Spider bar: join two surface points with a thin bar |
-| B | **Select objects:** B, then drag a box round them (B twice quickly: draw a lasso). An object is taken when its middle is inside; Shift adds to the selection, Esc clears it. Selected objects get a teal box, and **G**, **G G**, **R**, **S** move, place, turn (round the vertical axis) and size them together (Shift+R / Shift+S still fly) |
-| bool button | **Boolean:** select two objects (B; the first taken is A, orange, the second B, green), press **bool** in the SYS group, then choose 1 union, 2 A−B, 3 B−A, 4 intersect, 5 cancel |
-| H | Move gizmo: world axes, its own axes, off |
-| J | Pose mode on the figure under the cross or the target (see Pose mode) |
-| Y | Text: on the face under the cross, or in front of the camera (see **Text** below) |
-| P | The material palette |
-| I | Pick the material under the cross |
-| Ctrl+click (Cmd on a Mac) | Paint the face under the cross; Ctrl+double click paints the whole object |
-| Alt+Ctrl (Alt+Cmd) + move | With the palette open: no click, every face the pointer passes over takes the selected material (edit mode too). One stroke is one undo step |
-| 7 | Open / close the store (second 3D view on the left) |
-| G G | **Place mode** (G twice quickly on an object): the object **floats** in front of the eye under the pointer (the pointer sees through it), its foot being the point of its bounding box opposite the point you grabbed. A **click sticks** it to the surface under the pointer: its foot goes there, its up turns to the normal, and as you move it slides over the surfaces following them (round a ball too). **Another click unsticks** it: it floats again, choose a new target. A press on empty space (nothing there to stick to) turns the view as always. **G R S** work all along (R turns it round its foot, S sizes it from there; **X Y Z**, a number), a click takes them. **Ctrl+D** leaves it where it is and a copy floats on. **Esc** takes back the last step (the last click or G R S; with none left it goes back where it was, a new copy goes away), **Enter** keeps it (one U step). **In the store** G G picks the model: move to the build and a copy of it floats there, to be stuck down the same way |
+### M
+
+Put a prism down at the cross (over empty space it is shot out and flies), or a copy of the model chosen in the store
+
+### Shift+X
+
+Delete the object under the cross (every mode; Delete too). In edit mode with something selected it deletes just that: a point with the faces and lines that use it, a line with the faces on it, a face alone
+
+### G
+
+Grab the target (T) or the object under the cross: it follows the pointer; X, Y or Z locks an axis, type metres, click or Enter confirms, Esc cancels
+
+### Ctrl+D
+
+Duplicate: a copy (a new model, not an instance) that is grabbed at once, so you can move it right away
+
+### U, Backspace
+
+Undo
+
+### V
+
+Spider bar: join two surface points with a thin bar. On the same surface the bars chain: each end is the start of the next bar (V, V, V…); a point on another object ends the chain, V over empty space forgets the start
+
+### B
+
+**Select objects:** B, then drag a box round them (B twice quickly: draw a lasso). An object is taken when its middle is inside; Shift adds to the selection, Esc clears it. Selected objects get a teal box, and **G**, **G G**, **R**, **S** move, place, turn (round the vertical axis) and size them together (Shift+R / Shift+S still fly)
+
+### bool button
+
+**Boolean:** select two objects (B; the first taken is A, orange, the second B, green), press **bool** in the SYS group, then choose 1 union, 2 A−B, 3 B−A, 4 intersect, 5 cancel
+
+### H
+
+Move gizmo: world axes, its own axes, off
+
+### J
+
+Pose mode on the figure under the cross or the target (see Pose mode)
+
+### Y
+
+Text: on the face under the cross, or in front of the camera (see **Text** below)
+
+### P
+
+The material palette
+
+### I
+
+Pick the material under the cross
+
+### Ctrl+click (Cmd on a Mac)
+
+Paint the face under the cross; Ctrl+double click paints the whole object
+
+### Alt+Ctrl (Alt+Cmd) + move
+
+With the palette open: no click, every face the pointer passes over takes the selected material (edit mode too). One stroke is one undo step
+
+### 7
+
+Open / close the store (second 3D view on the left)
+
+### G G
+
+**Place mode** (G twice quickly on an object): the object **floats** in front of the eye under the pointer (the pointer sees through it), its foot being the point of its bounding box opposite the point you grabbed. A **click sticks** it to the surface under the pointer: its foot goes there, its up turns to the normal, and as you move it slides over the surfaces following them (round a ball too). **Another click unsticks** it: it floats again, choose a new target. A press on empty space (nothing there to stick to) turns the view as always. **G R S** work all along (R turns it round its foot, S sizes it from there; **X Y Z**, a number), a click takes them. **Ctrl+D** leaves it where it is and a copy floats on. **Esc** takes back the last step (the last click or G R S; with none left it goes back where it was, a new copy goes away), **Enter** keeps it (one U step). **In the store** G G picks the model: move to the build and a copy of it floats there, to be stuck down the same way
 
 ## Materials (the palette)
 
@@ -26,7 +74,7 @@ Click a swatch to select it. The sliders change **metal**, **rough**, **alpha**,
 
 ## Groups and joints (mechanics)
 
-- **Ctrl+G** groups the objects selected with **B**: from then on **G** (and G G, R, S) on any of them takes the whole group. **Ctrl+Shift+G** ungroups the selection's groups (or the group under the cross). Groups are named group-1, group-2, …; the AI can name them over MCP. They are saved with the scene.
+- **Ctrl+G** groups the objects selected with **B**: from then on **G** (and G G, R, S) on any of them takes the whole group. **Ctrl+Shift+G** ungroups the selection's groups (or the group under the cross). Groups are named group-1, group-2, …; the AI can name them over MCP. They are saved with the scene. G on a group moves it whole without selecting it (no selection boxes, and the next G, R, S are not taken over). A character (a human, a robot) is a group of its own; put into a bigger group it moves with it, and ungrouping gives it back its own group, so it never falls apart.
 - **Joints** join two objects: a *holder* and a *held part*. For now the AI makes them (the MCP `connect` tool); the viewer saves them with the scene and keeps to them. Moving the holder carries what it holds.
   - **glue**: the two move together (G on either takes both).
   - **hinge**: the held part turns round a line (a door round its side). **G** on it turns it round the hinge as you move the pointer round, inside its limit; a click or **Enter** keeps it (one **U** step), **Esc** takes it back.
@@ -52,7 +100,7 @@ A placed character can be **posed** like any figure: put the cross on it (or tar
 A placed character is a **group of instances**: one object per module (body, head, face, hair, top, bottom, shoes, extra), grouped under the character's name, each an instance of the library's prototype. So a crowd shares a few meshes. It moves with **G**, turns with **R** and sizes with **S** as one, and stays made of instances (a save writes the prototypes once and a short record per module); an edit of its mesh, or a tilt off upright, makes that part an ordinary object.
 
 ## Text
-**Y** (or the command **/text words**) puts text down without edit mode: over a face the first letter starts at the cross, on that face (on a floor the letters stand up away from you, so they read); over empty space the text stands in front of the camera, facing it. Type the words in the box and press Enter (with **/text words** they go down at once). The letters are about 28 screen pixels high where they are made, so zoom in for small writing.
+**Y** (or the command **/text words**) puts text down without edit mode: over a face the first letter starts at the cross, on that face (on a floor the letters stand up away from you, so they read); over empty space the text stands in front of the camera, facing it. Type the words in the box and press Enter (with **/text words** they go down at once); **Shift+Enter** starts a new line, each line under the one before, centred under the widest. **Y Y** (two quick Y) is the blade instead: a single Y waits a moment for a second one. The letters are about 28 screen pixels high where they are made, so zoom in for small writing.
 
 In edit mode, select a face (3) and press **T**: type the words and press Enter. The text becomes a **new model**, standing out of that face in the **active material**. The face sets where the first letter starts (its lower left corner), the reading direction and the letter height; the text runs on to the right, so a long text goes past the face. The font is a minimalist blocky stroke font (A–Z, 0–9, `. , : ! ? - _ + / '` and the Hungarian accents); lower case is drawn as upper case. The stroke, and the depth the letters stand out, is 20 % of the letter height.
 

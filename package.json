@@ -40,7 +40,7 @@
     "start": "node bin/spi3der.mjs",
     "term": "node bin/spider-term.mjs",
     "docs": "node scripts/docs-page.mjs",
-    "test": "node tests/math.mjs && node tests/smoke.mjs && node tests/instance.mjs && node tests/materials.mjs && node tests/svg-export.mjs && node tests/state.mjs && node tests/term.mjs && node vscode/test.mjs && node tests/md.mjs && node tests/headless.mjs",
+    "test": "node tests/math.mjs && node tests/bevel.mjs && node tests/skills.mjs && node tests/smoke.mjs && node tests/instance.mjs && node tests/characters.mjs && node tests/vv.mjs && node tests/materials.mjs && node tests/svg-export.mjs && node tests/state.mjs && node tests/term.mjs && node vscode/test.mjs && node tests/md.mjs && node tests/headless.mjs && node tests/metric.mjs",
     "test:all": "node scripts/test-all.mjs",
     "bump": "node scripts/bump.mjs",
     "workshop": "node bin/workshop.mjs",
@@ -51,7 +51,8 @@
     "prepublishOnly": "node scripts/check-publish.mjs",
     "transfer": "node scripts/transfer.mjs",
     "brand": "node scripts/transfer.mjs --brand",
-    "test:import": "node tests/import.mjs && node tests/import-mcp.mjs && node tests/import-ui.mjs"
+    "test:import": "node tests/import.mjs && node tests/import-mcp.mjs && node tests/import-ui.mjs",
+    "test:vv-browser": "node tests/vv-browser.mjs"
   },
   "files": [
     "api/",
@@ -61,6 +62,7 @@
     "icons/",
     "media/",
     "models/",
+    "!models/lark-4*.3draft",
     "src/",
     "index.html",
     "player.html",
@@ -81,6 +83,10 @@
     "README.md",
     "workshop.html",
     "LICENSE",
+    "DISCLAIMER.hu.md",
+    "DISCLAIMER.md",
+    "MODELING-SKILLS.md",
+    "plugins/spi3der/skills/",
     "TRANSFER.md"
   ],
   "engines": {
