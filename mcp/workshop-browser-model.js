@@ -7,8 +7,8 @@ import { dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT=dirname(fileURLToPath(import.meta.url));
-// Shared modules outside mcp/ that the model may use (pure code, no I/O): the modular characters' composer, the group tree.
-const SHARED=new Set([resolve(ROOT,'../src/modular-characters/compose.mjs'),resolve(ROOT,'../src/groups.js')]);
+// Shared modules outside mcp/ that the model may use (pure code, no I/O): the modular characters' composer, the VV fill, the group tree.
+const SHARED=new Set([resolve(ROOT,'../src/modular-characters/compose.mjs'),resolve(ROOT,'../src/vv/vv.mjs'),resolve(ROOT,'../src/groups.js')]);
 const ENGINE={
   skyScene:'sky.js',SKY_TYPES:'sky.js',instantiate:'instances.js',
   box:'mesh.js',extrude:'mesh.js',faceNormal:'mesh.js',faceCenter:'mesh.js',
@@ -20,7 +20,7 @@ const ENGINE={
   posed:'rig.js',walkPose:'rig.js',HUMANOID_POSES:'rig.js',
   makeJoint:'joints.js',jointNow:'joints.js',hingeTo:'joints.js',
   pivotTo:'joints.js',railTo:'joints.js',carried:'joints.js',
-  moveMesh:'joints.js',springMesh:'joints.js'
+  moveMesh:'joints.js',springMesh:'joints.js',PROCEDURALS:'material.js',EDGE_PROCEDURALS:'material.js',VOLUME_PROCEDURALS:'material.js'
 };
 const parseNames=(csv)=>csv.split(',').map(s=>s.trim()).filter(Boolean).map(s=>{
   const match=/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(s);

@@ -6,7 +6,7 @@
 - **Middle:** the 3D view, full screen. The **cross** follows the surface under the pointer; most keys act on what is under it.
 - **Bottom (desktop):** the console. Its panels are `make`, `view`, `scene`, `sys`; in edit mode `make` and `scene` are replaced by `edit`.
 - **Side panel:** the material palette (**P**) and this help (**?**) open on the right, one at a time. **Esc** closes it.
-- **Phone:** no console; the fly pad has the keys, **Exa** opens the scene menu (also the store switch; on the phone the store takes the top part of the screen).
+- **Phone:** no console; the fly pad has the keys, **⏎** (top right) opens the Enter box: `/load` a scene, `/store` the store (on the phone it takes the top part of the screen), `/hud` the HUD.
 
 ## Console
 
@@ -76,13 +76,13 @@ Take the last change back; frame the scene; hide all but the model (Z)
 
 ### ?
 
-This help
+This help, full screen (Esc, q or ? closes it)
 
 ## Loading
 While a scene is fetched and built (the list, f↑, a saved scene, the starting scene) a little star system turns over the view, with the scene's name, the step it is at (downloading, building) and a bar for the download. Galaxies are sampled in the background (web workers): a small note at the bottom says how many are still coming, and each one appears as soon as it is ready.
 
 ## Zoom
-The **mouse wheel** (or a trackpad pinch) zooms in and out: the lens narrows or widens, the eye stays where it is. **=** (the **ó** key on a Hungarian keyboard) puts the zoom back. The **sideways wheel** (a trackpad swipe left or right, or a tilting wheel) turns the view round the point under the cursor, like A / D round a target but without one; the point stays under the cursor. Over empty space it turns round the middle of the view.
+The **mouse wheel** does not zoom (fly or orbit closer instead); **=** (the **ó** key on a Hungarian keyboard) puts a zoom from elsewhere back. The **sideways wheel** (a trackpad swipe left or right, or a tilting wheel) turns the view round the point under the cursor, like A / D round a target but without one; the point stays under the cursor. Over empty space it turns round the middle of the view.
 
 ## Leaving by accident
 Once there is anything in the scene (or anything to undo), closing the tab, reloading or typing another address makes the browser ask first. The back button, the back swipe and the phone's back key need pressing **twice within two seconds** (the first one only says "back again to leave"), and a sideways swipe on a trackpad does not page back.

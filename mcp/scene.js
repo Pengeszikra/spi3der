@@ -6,8 +6,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BUILTIN_MATERIALS, MATERIAL_KEYS } from './materials.js';
 import { resolve, relative, isAbsolute, extname } from 'node:path';
-import { skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
+import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
+import { vvFill, sphereOf, meshRaycast } from '../src/vv/vv.mjs';
 import { groupPath, groupJoin, groupLeaf, inGroup, unitKey, validGroupName, groupNames, groupPathOf, groupInto, groupWithout, groupRenamed, groupTree } from '../src/groups.js';
 
 export class ToolError extends Error {}
@@ -36,7 +37,9 @@ const color = (v, fallback = '#c8c8c8') => {
 // a palette material from a scene file or a material step: { name, color, metal, rough, alpha, emit, soft }, in range
 const materialOf = (m) => {
   const n = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
-  return { name: m.name, color: color(m.color), metal: n(m.metal, 0, 1, 0), rough: n(m.rough, 0, 1, 0.7), alpha: n(m.alpha, 0, 1, 1), emit: n(m.emit, 0, 5, 0), ...(typeof m.soft === 'number' ? { soft: n(m.soft, 0, 1, 0) } : {}) };
+  const p = m.procedural;
+  const proc = p && PROCEDURALS.includes(p.kind) ? { procedural: { kind: p.kind, seed: Math.round(n(p.seed, 0, 16777215, 1)), scale: n(p.scale, 1e-4, 1e6, 0.25), amount: n(p.amount, 0, 1, 0.5), ...(p.edge !== undefined ? { edge: n(p.edge, 0, 1e6, 0.05) } : {}) } } : {};
+  return { name: m.name, color: color(m.color), metal: n(m.metal, 0, 1, 0), rough: n(m.rough, 0, 1, 0.7), alpha: n(m.alpha, 0, 1, 1), emit: n(m.emit, 0, 5, 0), ...(typeof m.soft === 'number' ? { soft: n(m.soft, 0, 1, 0) } : {}), ...proc };
 };
 const number = (v, what, { min = -Infinity, max = Infinity, fallback } = {}) => {
   if (v === undefined) return fallback ?? fail(`${what} is required`);
@@ -73,7 +76,10 @@ const extent = (mesh) => {
 };
 
 // ---- vectors, rotations and a ray cast, for place_on (the G G of the viewer) and the rotations of transform
+const vadd = (a, b) => a.map((v, i) => v + b[i]);
+const vlen = (a) => Math.hypot(a[0], a[1], a[2]);
 const vsub = (a, b) => a.map((v, i) => v - b[i]);
+const vmul = (a, k) => a.map((v) => v * k);
 const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const vnorm = (a) => {
@@ -218,6 +224,9 @@ export const createScene = () => {
   // every object in a group); a group moves as one, a member named on its own moves on its own.
   const groups = new Map();
   let joints = []; // the joints (src/joints.ts): glue, pivot, hinge, rail, spring
+  // the VV sketch (the viewer's vector sketch, saved as `vvSketch`): strokes on ONE carrier, an object or a virtual sphere
+  let sketch = { strokes: [], tint: null }; // strokes: [{ pts, carrier: { kind: 'object', name } | { kind: 'sphere', center, radius } }]
+  const sketchData = () => (sketch.strokes.length ? { vvSketch: { strokes: sketch.strokes, ...(sketch.tint ? { tint: sketch.tint } : {}) } } : {});
   const screens = new Map(); // material name -> { name, color, url | scene | image }: the screens (set_screen), the scene's palette
   // the palette: the built-in materials (the viewer's starting ones) and the ones made with the material step; a face names one
   // (`mat`) and keeps its colour as the fallback; the scene file carries the materials its faces use
@@ -266,7 +275,7 @@ export const createScene = () => {
       return { name: n, mesh, ...g };
     });
     const v2 = Object.keys(used).length > 0;
-    return { format: '3draft-scene', version: v2 ? 2 : 1, rev, ...(v2 ? { prototypes: used } : {}), objects: out, ...(joints.length ? { joints } : {}), ...(((pal) => (pal.length ? { palette: pal } : {}))(paletteUsed())) };
+    return { format: '3draft-scene', version: v2 ? 2 : 1, rev, ...(v2 ? { prototypes: used } : {}), objects: out, ...(joints.length ? { joints } : {}), ...sketchData(), ...(((pal) => (pal.length ? { palette: pal } : {}))(paletteUsed())) };
   };
   // the objects as the joints see them from inside the group `scope` (a path): every object's group is its unit there
   const linked = (scope = []) => [...objects.keys()].map((n) => ({ name: n, group: unitKey(groups.get(n), scope) ?? undefined }));
@@ -738,6 +747,142 @@ export const createScene = () => {
       },
     },
     {
+      name: 'sketch',
+      description: 'The VV sketch, as the viewer draws it (V V): boundary lines kept in the scene (saved with it, shown in the viewer: on an object hidden where something is in front of it), for vv_fill to fill later without repeating them. A sketch lies on ONE carrier: an object (`on`) or a virtual sphere (`sphere`, not part of the model; the points are put onto it); the first strokes decide it, later strokes go on the same one (leave `on` / `sphere` out) until `clear`. `strokes` are lines of 3D points on (or near) the carrier. `tint` sets the lines\' colour (#hex). With no arguments it returns the sketch.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          strokes: { type: 'array', items: { type: 'array', items: vec3Schema, minItems: 2 }, description: 'lines to add: each [[x,y,z], ...]' },
+          on: { type: 'string', description: 'the carrier object (only with the first strokes, or the same one)' },
+          sphere: { type: 'object', properties: { center: vec3Schema, radius: { type: 'number' } }, required: ['center', 'radius'], description: 'a virtual drawing sphere (only with the first strokes, or the same one)' },
+          clear: { type: 'boolean', description: 'forget the sketch first (then any carrier may start a new one)' },
+          tint: { type: 'string', description: 'the lines\' colour, #hex; null: the default orange' },
+        },
+      },
+      run: (a) => {
+        if (a.clear) sketch = { strokes: [], tint: sketch.tint };
+        if (a.tint !== undefined) sketch.tint = a.tint === null ? null : color(a.tint);
+        if (a.on !== undefined && a.sphere !== undefined) fail('give one carrier: on or sphere');
+        const have = sketch.strokes[0]?.carrier ?? null;
+        let carrier = have;
+        if (a.on !== undefined) (need(a.on), (carrier = { kind: 'object', name: a.on }));
+        if (a.sphere !== undefined) carrier = { kind: 'sphere', center: vec3(a.sphere.center, 'sphere.center'), radius: number(a.sphere.radius, 'sphere.radius', { min: 1e-9 }) };
+        if (have && carrier && JSON.stringify(have) !== JSON.stringify(carrier)) fail(`the sketch lies on ${have.kind === 'object' ? `"${have.name}"` : 'a virtual sphere'}: a sketch stays on one carrier (clear: true starts a new one)`);
+        if (a.strokes !== undefined) {
+          if (!Array.isArray(a.strokes)) fail('strokes: an array of lines');
+          if (!carrier) fail('the first strokes need a carrier: on (an object) or sphere');
+          for (const [i, st] of a.strokes.entries()) {
+            if (!Array.isArray(st) || st.length < 2) fail(`strokes[${i}]: at least two points`);
+            let pts = st.map((p, k) => vec3(p, `strokes[${i}][${k}]`));
+            if (carrier.kind === 'sphere') pts = pts.map((p) => ((d) => vadd(carrier.center, vmul(vnorm(d), carrier.radius)))(vsub(p, carrier.center)));
+            sketch.strokes.push({ pts: pts.map((p) => p.map(r6)), carrier });
+          }
+        }
+        const c = sketch.strokes[0]?.carrier ?? null;
+        return { strokes: sketch.strokes.length, points: sketch.strokes.reduce((n, st) => n + st.pts.length, 0), carrier: c ? (c.kind === 'object' ? { on: c.name } : { sphere: c }) : null, tint: sketch.tint ?? '#ff922b' };
+      },
+    },
+    {
+      name: 'vv_fill',
+      description: 'VV, vector sketch and surface fill: give only the boundary lines, the engine makes the topology. `strokes` are lines of 3D points (any density, they need not meet exactly: ends within `tolerance` are joined, a loose end near a line lands on it, crossings are split, overshoots trimmed, gaps up to `gap` bridged; wider gaps stay open) drawn on a carrier surface: `on` an object (a sphere such as the globe is found and filled on the true sphere; any other mesh is followed by casting onto it), a virtual `sphere` { center, radius } (not part of the model) or a `plane` { point, normal }. The region round the fill point `at` (the smallest closed one; parts inside it become holes) is filled with QUADS ONLY (cells of about `cell`), following the carrier (also curved: the points stand on the sphere / the mesh), floating `lift` over it. `extrude` makes it a solid (walls only along the contour): mode directional (along `direction`), normal (the patch normals) or radial (away from `center`, default the sphere centre). The result is a new object `name`: a plain editable mesh (grab, extrude, bevel, select…). Returns the quad count and the topology check.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: nameSchema,
+          strokes: { type: 'array', items: { type: 'array', items: vec3Schema, minItems: 2 }, minItems: 1, description: 'the boundary lines: each [[x,y,z], ...] on (or near) the carrier; leave it out to fill the sketch (see sketch) on its carrier' },
+          at: { ...vec3Schema, description: 'the fill point: a point on the carrier inside the region to fill' },
+          on: { description: 'the carrier object (or objects): the lines lie on its surface', oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
+          sphere: { type: 'object', properties: { center: vec3Schema, radius: { type: 'number' } }, required: ['center', 'radius'], description: 'a virtual drawing sphere (not in the model), e.g. round the target' },
+          plane: { type: 'object', properties: { point: vec3Schema, normal: vec3Schema }, required: ['point', 'normal'], description: 'a drawing plane' },
+          tolerance: { type: 'number', description: 'how far apart line ends (and an end from a line) may be and still meet, model units; default 1.5 % of the sketch size' },
+          gap: { type: 'number', description: 'the widest gap bridged between two loose ends; default 2 × tolerance' },
+          cell: { type: 'number', description: 'the quads\' size; default 1/24 of the sketch size' },
+          lift: { type: 'number', description: 'how far the fill floats over the carrier (no z-fighting); default cell / 50; 0: exactly on it' },
+          extrude: { type: 'object', properties: { mode: { type: 'string', enum: ['directional', 'normal', 'radial'] }, distance: { type: 'number' }, direction: vec3Schema, center: vec3Schema }, required: ['distance'], description: 'make it a solid of quads' },
+          mat: matSchema,
+          color: colorSchema,
+          replace: replaceSchema,
+        },
+        required: ['name', 'at'],
+      },
+      run: (a0) => {
+        // no strokes: the sketch's (see sketch), on its carrier
+        let a = a0;
+        if (a0.strokes === undefined) {
+          if (!sketch.strokes.length) fail('strokes: give the boundary lines, or draw them first with sketch');
+          const c = sketch.strokes[0].carrier;
+          a = { ...a0, strokes: sketch.strokes.map((st) => st.pts), ...(a0.on === undefined && a0.sphere === undefined && a0.plane === undefined ? (c.kind === 'object' ? { on: c.name } : { sphere: { center: c.center, radius: c.radius } }) : {}) };
+        }
+        name(a.name);
+        if (objects.has(a.name) && !a.replace) fail(`"${a.name}" already exists; pass replace: true to overwrite it, or pick another name.`);
+        if (!Array.isArray(a.strokes) || !a.strokes.length) fail('strokes: at least one line of points');
+        const strokes = a.strokes.map((s, i) => {
+          if (!Array.isArray(s) || s.length < 2) fail(`strokes[${i}]: at least two points`);
+          return s.map((p, k) => vec3(p, `strokes[${i}][${k}]`));
+        });
+        const at = vec3(a.at, 'at');
+        const kinds = [a.on !== undefined, a.sphere !== undefined, a.plane !== undefined].filter(Boolean).length;
+        if (kinds !== 1) fail('give exactly one carrier: on (an object), sphere or plane');
+        let surface;
+        let carrier = null;
+        if (a.sphere) surface = { kind: 'sphere', center: vec3(a.sphere.center, 'sphere.center'), radius: number(a.sphere.radius, 'sphere.radius', { min: 1e-9 }) };
+        else if (a.plane) surface = { kind: 'plane', point: vec3(a.plane.point, 'plane.point'), normal: vnorm(vec3(a.plane.normal, 'plane.normal')) };
+        else {
+          const names = [a.on].flat();
+          carrier = merge(...names.map((n) => need(n)));
+          const fit = sphereOf(carrier); // (a box's corners lie on a sphere too: its faces must as well)
+          if (fit) surface = { kind: 'sphere', center: fit.center, radius: fit.radius };
+          else {
+            // the side to face: the normal of the carrier's face nearest the fill point
+            let best = null;
+            carrier.faces.forEach((f) => {
+              const pts = f.v.map((k) => carrier.positions[k]);
+              const c = pts.reduce((s2, p) => vadd(s2, p), [0, 0, 0]).map((x) => x / pts.length);
+              const d = vlen(vsub(c, at));
+              if (!best || d < best.d) best = { d, n: vnorm(faceNormal(pts)) };
+            });
+            surface = { kind: 'mesh', raycast: meshRaycast(carrier), toward: best?.n ?? [0, 1, 0] };
+          }
+        }
+        const all = strokes.flat();
+        const lo = [0, 1, 2].map((i) => Math.min(...all.map((p) => p[i]))), hi = [0, 1, 2].map((i) => Math.max(...all.map((p) => p[i])));
+        const size = Math.max(1e-9, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
+        const tolerance = number(a.tolerance, 'tolerance', { min: 1e-12, fallback: size * 0.015 });
+        const cell = number(a.cell, 'cell', { min: 1e-12, fallback: size / 24 });
+        const lift = a.lift === undefined ? undefined : number(a.lift, 'lift');
+        const gap = a.gap === undefined ? undefined : number(a.gap, 'gap', { min: 0 });
+        let extrudeOpt = null;
+        if (a.extrude) {
+          const ex = a.extrude;
+          if (ex.mode !== undefined && !['directional', 'normal', 'radial'].includes(ex.mode)) fail('extrude.mode: directional, normal or radial');
+          extrudeOpt = { mode: ex.mode ?? (surface.kind === 'sphere' ? 'radial' : 'normal'), distance: number(ex.distance, 'extrude.distance'), ...(ex.direction ? { direction: vec3(ex.direction, 'extrude.direction') } : {}), ...(ex.center ? { center: vec3(ex.center, 'extrude.center') } : {}) };
+        }
+        const style = a.mat !== undefined ? ((m) => ({ mat: m.name, color: m.color }))(matNamed(a.mat)) : { color: color(a.color ?? '#d9cfb8') };
+        let r = vvFill({ surface, strokes, at, tolerance, gap, cell, lift, extrude: extrudeOpt, style });
+        // no cell given and the shape needs it (the default cells cannot follow it, or the region is under about three cells across):
+        // 3 x the density, as the viewer does
+        let dense = false;
+        if (a.cell === undefined) {
+          const narrow = (reg) => {
+            const loops = [reg.outer, ...reg.holes];
+            const area = Math.abs(loops.reduce((t, l, i) => t + (i ? -1 : 1) * Math.abs(l.reduce((s2, p, k) => s2 + p[0] * l[(k + 1) % l.length][1] - l[(k + 1) % l.length][0] * p[1], 0) / 2), 0));
+            const perim = loops.reduce((t, l) => t + l.reduce((s2, p, k) => s2 + Math.hypot(l[(k + 1) % l.length][0] - p[0], l[(k + 1) % l.length][1] - p[1]), 0), 0);
+            return perim > 0 && (2 * area) / perim < cell * 1.5; // (2A/P: the half width of a strip, a square's inner radius)
+          };
+          if ((r.error && !/no closed contour|off the carrier|no strokes/.test(r.error)) || (!r.error && (!r.check.ok || narrow(r.region)))) {
+            const fine = vvFill({ surface, strokes, at, tolerance, gap, cell: cell / 3, lift, extrude: extrudeOpt, style });
+            if (!fine.error && fine.check.ok) ((r = fine), (dense = true));
+          }
+        }
+        if (r.error) fail(`vv_fill: ${r.error}`);
+        if (!r.check.ok) fail(`vv_fill: the quads did not pass the check (${r.check.problems.join('; ')}); try another cell size`);
+        const mesh = { positions: r.mesh.positions.map((p) => p.map(r6)), faces: r.mesh.faces };
+        objects.set(a.name, mesh);
+        dropLinks(a.name);
+        return { ...summary(a.name, mesh), quads: r.quads, carrier: surface.kind, holes: r.region.holes.length, contour_loops: r.check.loops, tolerance: r6(tolerance), cell: r6(dense ? cell / 3 : cell), ...(dense ? { denser: 'the shape needed 3 x the density' } : {}), ...(r.misses ? { off_carrier_points: r.misses } : {}) };
+      },
+    },
+    {
       name: 'sense',
       description: 'Feel the scene along a ray, as the viewer\'s cursor does from the camera: through pixel (x, y) of a render (same view and size as render), or from `from` along `dir`. Returns the first surface (object, face, point, normal, distance from the eye or `from`) and `hits`: everything along the ray, nearest first, with `outside` true where the ray enters an object and false where it leaves it, so you can see what is behind and how thick it is. Only the sensing set counts (see sensing); exclude / include change it for this call. Use the point and normal with place_on (point + normal), or give place_on the same pixel.',
       inputSchema: { type: 'object', properties: { ...viewProps, x: { type: 'number' }, y: { type: 'number' }, from: vec3Schema, dir: vec3Schema, ...senseProps, limit: { type: 'integer', description: 'at most this many hits (default 12)' } } },
@@ -1044,17 +1189,19 @@ export const createScene = () => {
     },
     {
       name: 'material',
-      description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor.`,
-      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' } }, required: ['name'] },
+      description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light), procedural ({ kind: rust | marble | wood | granite | patina | worn | cloud | foliage, seed, scale: the features' size in model units, amount 0-1, edge: for rust and worn the width of the band along the model's edges in model units (worn: chipped paint on convex edges, grime in creases); cloud and foliage fill the object's volume instead of painting its surface: give it a box or a sphere where the cloud or the tree crown should be }: a surface computed per pixel by the GPU views, the colour, metal and rough above are its base; null removes it). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor.`,
+      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' }, procedural: { type: ['object', 'null'], properties: { kind: { type: 'string', enum: [...PROCEDURALS] }, seed: { type: 'number' }, scale: { type: 'number' }, amount: { type: 'number' }, edge: { type: 'number' } }, required: ['kind'] } }, required: ['name'] },
       run: (a) => {
         name(a.name);
-        const keys = MATERIAL_KEYS.filter((k) => a[k] !== undefined);
+        const keys = [...MATERIAL_KEYS, 'procedural'].filter((k) => a[k] !== undefined);
         const faces = () => [...objects.values()].reduce((n, m) => n + m.faces.filter((f) => f.mat === a.name).length, 0);
         if (!keys.length && a.like === undefined) return { ...matNamed(a.name, 'name'), faces: faces() };
         if (a.color !== undefined) color(a.color);
-        for (const k of keys.filter((k) => k !== 'color')) number(a[k], k, { min: 0, max: k === 'emit' ? 5 : 1 });
+        for (const k of keys.filter((k) => k !== 'color' && k !== 'procedural')) number(a[k], k, { min: 0, max: k === 'emit' ? 5 : 1 });
+        if (a.procedural && !PROCEDURALS.includes(a.procedural.kind)) fail(`procedural.kind: one of ${PROCEDURALS.join(', ')}`);
         const base = a.like !== undefined ? matNamed(a.like, 'like') : materials.get(a.name) ?? { color: '#c8c8c8', metal: 0, rough: 0.7, alpha: 1, emit: 0 };
         const m = materialOf({ ...base, ...Object.fromEntries(keys.map((k) => [k, a[k]])), name: a.name });
+        if (a.procedural === null) delete m.procedural;
         materials.set(a.name, m);
         // the faces made of it keep its colour as their fallback (a viewer without the palette, the SVG)
         for (const [n, mesh] of objects) if (mesh.faces.some((f) => f.mat === a.name)) objects.set(n, { ...mesh, faces: mesh.faces.map((f) => (f.mat === a.name ? { ...f, color: m.color } : f)) });
@@ -1109,6 +1256,8 @@ export const createScene = () => {
       run: (a) => {
         const u = unit(name(a.name));
         dropUnit(u);
+        const gone = new Set(u.names);
+        sketch.strokes = sketch.strokes.filter((st) => st.carrier.kind !== 'object' || !gone.has(st.carrier.name));
         return { removed: a.name, ...(u.path ? { members: u.names } : {}), objects: objects.size };
       },
     },
@@ -1122,6 +1271,7 @@ export const createScene = () => {
       modulars.clear();
       protos.clear();
       joints = [];
+      sketch = { strokes: [], tint: null };
       return { removed: n };
     } },
     {
@@ -1222,6 +1372,11 @@ export const createScene = () => {
         for (const o of parsed.objects) if (assetOf(o.asset)) assets.set(o.name, assetOf(o.asset));
         for (const o of parsed.objects) if (o.modular?.spec && typeof o.modular.spec === 'object') modulars.set(o.name, { spec: { ...o.modular.spec }, name: String(o.modular.name ?? groupLeaf(o.group) ?? o.name) });
         joints = Array.isArray(parsed.joints) ? parsed.joints.filter((j) => j && objects.has(j.a) && objects.has(j.b)) : [];
+        const vs = parsed.vvSketch;
+        sketch = {
+          strokes: (Array.isArray(vs?.strokes) ? vs.strokes : []).filter((st) => Array.isArray(st?.pts) && st.pts.length > 1 && (st.carrier?.kind === 'sphere' || (st.carrier?.kind === 'object' && objects.has(st.carrier.name)))),
+          tint: typeof vs?.tint === 'string' ? vs.tint : null,
+        };
         // (the screens of its palette: the materials with an image, a scene or a url)
         screens.clear();
         for (const m of Array.isArray(parsed.palette) ? parsed.palette : []) {
@@ -1229,7 +1384,7 @@ export const createScene = () => {
           if (k && typeof m.name === 'string') screens.set(m.name, { name: m.name, color: color(m.color, '#202020'), [k]: m[k] });
           else if (typeof m?.name === 'string' && m.name) materials.set(m.name, materialOf(m)); // (the scene's own materials)
         }
-        return { objects: objects.size, groups: groupNames(groups.values()).size, joints: joints.length, screens: screens.size };
+        return { objects: objects.size, groups: groupNames(groups.values()).size, joints: joints.length, screens: screens.size, ...(sketch.strokes.length ? { sketch_strokes: sketch.strokes.length } : {}) };
       },
     },
     // ---- The open viewer (the live link): these do not change the scene, they steer what the browser shows

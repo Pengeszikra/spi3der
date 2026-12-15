@@ -22,7 +22,7 @@ Undo
 
 ### V
 
-Spider bar: join two surface points with a thin bar
+Spider bar: join two surface points with a thin bar. On the same surface the bars chain: each end is the start of the next bar (V, V, V…); a point on another object ends the chain, V over empty space forgets the start
 
 ### B
 
@@ -77,6 +77,7 @@ Click a swatch to select it. The sliders change **metal**, **rough**, **alpha**,
 - A **group** is handled like one object. **Ctrl+G** groups what is selected with **B** (objects and other groups: groups nest). From then on the cross on any part of it means the whole group: it shows **one box** (a **B** / **B B** selection of many things too: one box round all of it), **G** grabs it, **G G** places it, **R** and **S** turn and size it, **Ctrl+D** copies it (the copy is a group of its own), **Shift+X** deletes it, **T** targets it, **M** in the store takes it as the model to put down. One **U** takes any of these back.
 - **Q** (or a double click) on a group **goes inside** it: there its parts are on their own (a part that is a group is still one thing: Q again goes deeper, Q on a plain part edits it), the rest of the scene fades and the pointer goes through it, and what you make there belongs to the group. **Esc** (or a double click beside the group) comes out, one level at a time.
 - **Ctrl+Shift+G** breaks the selection's groups (or the group under the cross) up, one level: the groups inside stay groups. Groups are named group-1, group-2, …; the AI can name them over MCP, where a group's name works like an object's. They are saved with the scene (`group` is the path of the groups an object is in: `room/table`).
+- **G** on a group moves it whole without selecting it (no selection box, and the next G, R, S are not taken over).
 - **Joints** join two objects: a *holder* and a *held part*. For now the AI makes them (the MCP `connect` tool); the viewer saves them with the scene and keeps to them. Moving the holder carries what it holds.
   - **glue**: the two move together (G on either takes both).
   - **hinge**: the held part turns round a line (a door round its side). **G** on it turns it round the hinge as you move the pointer round, inside its limit; a click or **Enter** keeps it (one **U** step), **Esc** takes it back.
@@ -102,7 +103,7 @@ A placed character can be **posed** like any figure: put the cross on it (or tar
 A placed character is a **group of instances**: one object per module (body, head, face, hair, top, bottom, shoes, extra), grouped under the character's name, each an instance of the library's prototype. So a crowd shares a few meshes. It moves with **G**, turns with **R** and sizes with **S** as one, and stays made of instances (a save writes the prototypes once and a short record per module); an edit of its mesh, or a tilt off upright, makes that part an ordinary object.
 
 ## Text
-**Y** (or the command **/text words**) puts text down without edit mode: over a face the first letter starts at the cross, on that face (on a floor the letters stand up away from you, so they read); over empty space the text stands in front of the camera, facing it. Type the words in the box and press Enter (with **/text words** they go down at once). The letters are about 28 screen pixels high where they are made, so zoom in for small writing.
+**Y** (or the command **/text words**) puts text down without edit mode: over a face the first letter starts at the cross, on that face (on a floor the letters stand up away from you, so they read); over empty space the text stands in front of the camera, facing it. Type the words in the box and press Enter (with **/text words** they go down at once); **Shift+Enter** starts a new line, each line under the one before, centred under the widest. **Y Y** (two quick Y) is the blade instead: a single Y waits a moment for a second one. The letters are about 28 screen pixels high where they are made, so zoom in for small writing.
 
 In edit mode, select a face (3) and press **T**: type the words and press Enter. The text becomes a **new model**, standing out of that face in the **active material**. The face sets where the first letter starts (its lower left corner), the reading direction and the letter height; the text runs on to the right, so a long text goes past the face. The font is a minimalist blocky stroke font (A–Z, 0–9, `. , : ! ? - _ + / '` and the Hungarian accents); lower case is drawn as upper case. The stroke, and the depth the letters stand out, is 20 % of the letter height.
 
