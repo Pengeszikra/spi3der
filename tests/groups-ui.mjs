@@ -53,9 +53,11 @@ const boxes = async () => (await T('marks()')).filter((m) => m.name === 'bool').
 assert.equal(await T('select(["leg0"])'), 4, 'B on a leg takes the whole set');
 await sleep(150);
 assert.equal(await boxes(), 1, 'one box round the group, not one a member');
+await T('select(names)'.replace('names', JSON.stringify(['crate'])));
+await sleep(150);
 await T('select(["leg0", "crate"])');
 await sleep(150);
-assert.equal(await boxes(), 2, 'a group and a loose object: two boxes');
+assert.equal(await boxes(), 1, 'a group and a loose object selected together: still one box round the whole selection');
 
 // Ctrl+G: the set and the crate become one group, the set nests in it; U takes it back
 await key('g', { ctrl: true });

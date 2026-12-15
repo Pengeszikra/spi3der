@@ -3357,14 +3357,10 @@
           marks.push({ name: orbit ? 'orbit' : 'cursor', ...(orbit ? { color: ORBIT_GREEN, width: 2 } : {}), lines: ticksAt(b.center, isGalaxy(lockedObj.inst) ? Math.max(PICK_MIN, px) : Math.max(PICK_MIN, px < PICK_SOLID ? Math.min(PICK_MAX, px * 2) : px * 1.1), turn90) });
         }
       }
-      // the selection: ONE box per unit (a selected group is one thing, not a box round every member)
-      const pickUnits = new Map();
-      for (const o of pickedObjs()) {
-        if (o === boolFrom || o === boolPair?.b) continue;
-        const k = unitPath(o) ?? o.id;
-        pickUnits.has(k) ? pickUnits.get(k).push(o) : pickUnits.set(k, [o]);
-      }
-      for (const [list, color, width = 3, opacity] of [[[boolFrom], '#e8590c'], [[boolPair?.b], '#2f9e44'], ...[...pickUnits.values()].map((u) => [u, '#22b8cf']), ...(scope.length ? [[allObjects().filter(inScope), '#ffd43b', 1.5, 0.45]] : [])]) {
+      // the selection (B, B B, a grabbed group): ONE box round all of it, however many objects and groups it is, so the scene
+      // stays visible (the two objects of a boolean keep their own boxes)
+      const pickedShown = pickedObjs().filter((o) => o !== boolFrom && o !== boolPair?.b);
+      for (const [list, color, width = 3, opacity] of [[[boolFrom], '#e8590c'], [[boolPair?.b], '#2f9e44'], [pickedShown, '#22b8cf'], ...(scope.length ? [[allObjects().filter(inScope), '#ffd43b', 1.5, 0.45]] : [])]) {
         const shown = list.filter((o) => o && has(o));
         if (!shown.length) continue;
         const { lo, hi } = spanBox(shown);
