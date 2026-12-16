@@ -650,7 +650,11 @@
     #gameHud.ggfree:not(.editing) .etop :is([data-mode], i) { display: none; } /* (only X Y Z: the axis lock of the free gizmo) */
     #ggGizmo .hot .gg-line, #ggGizmo .gg-line.hot { stroke-width: 3.6; }
     #ggGizmo .gg-dot.hot, #ggGizmo .gg-size.hot { transform-box: fill-box; transform-origin: center; transform: scale(1.35); }
-    body.zen #ggGizmo { display: none !important; }
+    /* (the gizmo stays in zen: the model is still worked on there) */
+    /* the gizmo's help: one line at the top, in the middle; not on a phone (no room, no keys), not in zen */
+    #ggHelp { position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(56vw, 760px); z-index: 6; pointer-events: none; text-align: center; font: 12px/1.45 ui-monospace, Menlo, monospace; color: var(--hudInk, #f2ead3); opacity: 0.82; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+    #ggHelp:empty, body.zen #ggHelp, body.pwa #ggHelp { display: none; }
+    @media (pointer: coarse), (max-width: 640px) { #ggHelp { display: none; } }
     #vvHeight { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #3ee6f0; display: none; }
     #vvHeight * { pointer-events: none; }
     #vvHeight .gg-line { fill: none; stroke: currentColor; stroke-width: 2; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
@@ -11645,7 +11649,8 @@
       hudModes();
       ggLoop();
     };
-    const ggNote = () => gg && noteObj(gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${gg.tool === 'move' ? 'arrows move · dot moves freely' : 'rings turn · squares size · dot sizes the whole'} · x y z lock · ' s g · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
+    const ggHelpEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ggHelp' }));
+    const ggNote = () => gg && (ggHelpEl.textContent = gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${gg.tool === 'move' ? 'arrows move · dot moves freely' : 'rings turn · squares size · dot sizes the whole'} · X Y Z lock · ' s g · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
     // \ (ű): the other gizmo, on the model it is on (and for the next ones)
     const ggSwitch = () => {
       ggFreeMode = !ggFreeMode;
@@ -11665,7 +11670,7 @@
       ggHandles = [];
       ggHover(null);
       ggSvg.style.display = 'none';
-      noteObj('');
+      ggHelpEl.textContent = '';
       hudModes();
     };
     // the model's size round its foot: how high it reaches along the up, how wide its footprint is
@@ -12411,7 +12416,7 @@
       if (e.ctrlKey || e.metaKey || e.altKey || editing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '') || e.target?.isContentEditable) return;
       const sw = e.key === '\\' || e.key === 'ű' || e.key === 'Ű' || e.code === 'Backslash';
       const free = gg?.free && !e.shiftKey && !ggDrag ? e.key.toLowerCase() : '';
-      const axis = ['x', 'y', 'z'].includes(free) ? free : null;
+      const axis = ['x', 'y'].includes(free) ? free : null; // (z stays zen: the gizmo is used in zen too; the Z lock is the HUD's Z key)
       // its tools: ' (á on a Hungarian keyboard) or s: turn and size; g: move; r stays the flight's (up)
       const tool = free ? (e.key === "'" || free === 'á' || e.code === 'Quote' || free === 's' ? 'shape' : free === 'g' ? 'move' : null) : null;
       if (!sw && !axis && !tool) return;
