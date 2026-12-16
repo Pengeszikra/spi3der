@@ -11566,9 +11566,9 @@
     // model's middle along its own axes (X red, Y green, Z blue; the round L / G key beside it switches to the world's axes and
     // back): a drag on one moves the model along that line. The dot in the middle moves it freely across the view, or, with an
     // axis locked (the x y z keys, the HUD's X Y Z), along that axis. The round + key makes a copy beside it (no key needed).
-    // r and s (or the round tool key: ↔ ⟳ ⤢) change what it does: r: three rings, a drag on one turns the model round that axis
+    // ' (á) and s (or the round tool key: ↔ ⟳ ⤢) change what it does: ' (á): three rings, a drag on one turns the model round that axis
     // (about its middle; the dot turns it round the locked axis, or round the line of sight); s: the arrows end in squares, a drag
-    // on one sizes the model along that axis, the dot sizes it evenly (or along the locked axis). r / s again, or g: move.
+    // on one sizes the model along that axis, the dot sizes it evenly (or along the locked axis). ' / s again, or g: move.
     let gg = null; // { ids, name, F: the foot, n: the up, u: an axis on the surface (turns with the model), free: the free gizmo }
     let ggFreeMode = false; // which gizmo comes out (\ / ű)
     let ggLocal = true; // the free gizmo's arrows: along the model's own axes (else the world's)
@@ -11644,7 +11644,7 @@
       hudModes();
       ggLoop();
     };
-    const ggNote = () => gg && noteObj(gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${{ move: 'arrows move · dot moves freely', rotate: 'rings turn · dot turns', scale: 'arrows size · dot sizes evenly' }[gg.tool]} · x y z lock · r turn · s size · g move · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
+    const ggNote = () => gg && noteObj(gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${{ move: 'arrows move · dot moves freely', rotate: 'rings turn · dot turns', scale: 'arrows size · dot sizes evenly' }[gg.tool]} · x y z lock · ' turn · s size · g move · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
     // \ (ű): the other gizmo, on the model it is on (and for the next ones)
     const ggSwitch = () => {
       ggFreeMode = !ggFreeMode;
@@ -12411,7 +12411,8 @@
       const sw = e.key === '\\' || e.key === 'ű' || e.key === 'Ű' || e.code === 'Backslash';
       const free = gg?.free && !e.shiftKey && !ggDrag ? e.key.toLowerCase() : '';
       const axis = ['x', 'y', 'z'].includes(free) ? free : null;
-      const tool = { r: 'rotate', s: 'scale', g: 'move' }[free] ?? null; // (with the free gizmo out: its tools, not the flight)
+      // its tools: ' (á on a Hungarian keyboard) turns, s sizes, g moves; r stays the flight's (up)
+      const tool = free ? (e.key === "'" || free === 'á' || e.code === 'Quote' ? 'rotate' : { s: 'scale', g: 'move' }[free] ?? null) : null;
       if (!sw && !axis && !tool) return;
       e.preventDefault();
       e.stopImmediatePropagation();
