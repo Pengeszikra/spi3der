@@ -11198,7 +11198,7 @@
       if (solo) m('/', '#ced4da', 'isolated');
       if (picking) m('I', '#fcc2d7', 'pick');
       if (paintMode && materials[ui.paint.current]) m('P', materials[ui.paint.current].color, `paint: ${materials[ui.paint.current].name} (Esc, or the swatch again: off)`);
-      if (gg) m(gg.free ? `GG ${ggLocal ? 'L' : 'G'} ${{ move: '↔', rotate: '⟳', scale: '⤢' }[gg.tool]}${hudAxis ? ` ${hudAxis.toUpperCase()}` : ''}` : 'GG', '#ffd8a8', gg.free ? 'the free gg gizmo (\\: the standing one; Esc: off)' : 'the gg gizmo (\\: the free one; Esc: off)');
+      if (gg) m(gg.free ? `GG ${ggLocal ? 'L' : 'G'} ${gg.tool === 'move' ? '↔' : '⟳'}${hudAxis ? ` ${hudAxis.toUpperCase()}` : ''}` : 'GG', '#ffd8a8', gg.free ? 'the free gg gizmo (\\: the standing one; Esc: off)' : 'the gg gizmo (\\: the free one; Esc: off)');
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m(brush ? `M ${brush.name}` : 'M', '#e9c46a', brush ? `M puts ${brush.name} (Shift+M over nothing: the prism)` : 'place');
       if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
@@ -11566,9 +11566,10 @@
     // model's middle along its own axes (X red, Y green, Z blue; the round L / G key beside it switches to the world's axes and
     // back): a drag on one moves the model along that line. The dot in the middle moves it freely across the view, or, with an
     // axis locked (the x y z keys, the HUD's X Y Z), along that axis. The round + key makes a copy beside it (no key needed).
-    // ' (á) and s (or the round tool key: ↔ ⟳ ⤢) change what it does: ' (á): three rings, a drag on one turns the model round that axis
-    // (about its middle; the dot turns it round the locked axis, or round the line of sight); s: the arrows end in squares, a drag
-    // on one sizes the model along that axis, the dot sizes it evenly (or along the locked axis). ' / s again, or g: move.
+    // ' (á) or s (or the round tool key: ↔ ⟳) is its second tool, turn and size in one: three rings, a drag on one turns the
+    // model round that axis (about its middle), and the arrows end in squares, a drag on one sizes the model along that axis
+    // (the model's own or the world's, by L / G); the dot sizes it evenly, as a whole (or along the locked axis). The key
+    // again, or g: move.
     let gg = null; // { ids, name, F: the foot, n: the up, u: an axis on the surface (turns with the model), free: the free gizmo }
     let ggFreeMode = false; // which gizmo comes out (\ / ű)
     let ggLocal = true; // the free gizmo's arrows: along the model's own axes (else the world's)
@@ -11644,7 +11645,7 @@
       hudModes();
       ggLoop();
     };
-    const ggNote = () => gg && noteObj(gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${{ move: 'arrows move · dot moves freely', rotate: 'rings turn · dot turns', scale: 'arrows size · dot sizes evenly' }[gg.tool]} · x y z lock · ' turn · s size · g move · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
+    const ggNote = () => gg && noteObj(gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${gg.tool === 'move' ? 'arrows move · dot moves freely' : 'rings turn · squares size · dot sizes the whole'} · x y z lock · ' s g · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
     // \ (ű): the other gizmo, on the model it is on (and for the next ones)
     const ggSwitch = () => {
       ggFreeMode = !ggFreeMode;
@@ -11772,14 +11773,14 @@
       const hs = [];
       ggHandles = hs;
       let low = C.y;
-      const turning = gg.tool === 'rotate';
-      const sizing = gg.tool === 'scale';
+      const turning = gg.tool === 'shape'; // (turn and size are one tool: the rings and the square arrows together)
+      const sizing = turning;
       GF.arrows.forEach((ar, k) => {
         const a = axes[k >> 1].map((v) => v * (k & 1 ? -1 : 1));
         const p0 = ggScreen(c.map((v, i) => v + a[i] * L * 0.22));
         const p1 = ggScreen(c.map((v, i) => v + a[i] * L));
         ar.g.classList.toggle('lock', hudAxis === 'xyz'[k >> 1]);
-        if (turning || !p0 || !p1 || Math.hypot(p1.x - p0.x, p1.y - p0.y) < 6) return ar.g.setAttribute('visibility', 'hidden'); // (seen end on)
+        if (!p0 || !p1 || Math.hypot(p1.x - p0.x, p1.y - p0.y) < 6) return ar.g.setAttribute('visibility', 'hidden'); // (seen end on)
         ar.g.setAttribute('visibility', 'inherit');
         ar.line.setAttribute('d', ggSeg(p0, p1));
         // the head: a triangle moves, a square sizes
@@ -11808,7 +11809,7 @@
       hs.push({ kind: 'free', k: 0, arrow: false, el: GF.dot, rank: 3, pts: [C] });
       // the round keys under the gizmo: the axes (L: the model's own, G: the world's), the tool (move, turn, size) and + (a copy)
       GF.frame.t.textContent = ggLocal ? 'L' : 'G';
-      GF.tool.t.textContent = { move: '↔', rotate: '⟳', scale: '⤢' }[gg.tool];
+      GF.tool.t.textContent = gg.tool === 'move' ? '↔' : '⟳';
       [GF.frame, GF.tool, GF.copy].forEach((b, i) => {
         const at = { x: C.x + (i - 1) * 40, y: low + 30 };
         b.g.setAttribute('transform', `translate(${at.x.toFixed(1)},${at.y.toFixed(1)})`);
@@ -12269,11 +12270,11 @@
         const turn = rotAbout(n0, a);
         gg.u = turn(u0);
         ggApply((q) => vadd(F0, turn(vsub(q, F0))));
-      } else if (d.kind === 'ring' || (d.kind === 'free' && d.tool === 'rotate')) {
-        // the free gizmo turning: round the ring's axis (the dot: round the locked axis, or the line of sight), about the middle
-        const axis = d.axis ?? d.view;
+      } else if (d.kind === 'ring') {
+        // the free gizmo turning: round the ring's axis, about the middle
+        const axis = d.axis;
         let a;
-        if (d.kind === 'ring' && !d.flat) {
+        if (!d.flat) {
           const P = ggOnPlane(e, d.C0, d.axis);
           if (!P || !d.P0) return;
           const ang = (q) => Math.atan2(vdot(vsub(q, d.C0), d.e2), vdot(vsub(q, d.C0), d.e1));
@@ -12286,8 +12287,8 @@
         gg.n = vnormz(turn(n0));
         gg.u = ggPerp(gg.n, turn(u0));
         ggApply((q) => vadd(d.C0, turn(vsub(q, d.C0))));
-      } else if (d.kind === 'saxis' || (d.kind === 'free' && d.tool === 'scale')) {
-        // the free gizmo sizing: along the arrow's axis (the dot: along the locked axis, or evenly), about the middle
+      } else if (d.kind === 'saxis' || (d.kind === 'free' && d.tool === 'shape')) {
+        // the free gizmo sizing: along the arrow's axis (the dot: the whole model evenly, or along the locked axis), about the middle
         let f;
         if (d.kind === 'saxis') {
           const t = ggOnAxis(e, d.C0, d.axis);
@@ -12334,7 +12335,7 @@
         // a tap: ▲ ▼ one size step, a balance arrow a few degrees that way
         if (d.kind === 'frame') return void ((ggLocal = !ggLocal), ggNote()); // L / G: the model's own axes, the world's
         if (d.kind === 'copy') return void ggDuplicate(); // +: a copy beside it, the gizmo goes onto it
-        if (d.kind === 'tool') return void ((gg.tool = { move: 'rotate', rotate: 'scale', scale: 'move' }[gg.tool]), ggNote(), hudModes()); // ↔ ⟳ ⤢
+        if (d.kind === 'tool') return void ((gg.tool = gg.tool === 'move' ? 'shape' : 'move'), ggNote(), hudModes()); // ↔ ⟳
         ggDrag = d;
         if (d.kind === 'size') ggApply((q) => vadd(d.F0, vsub(q, d.F0).map((c) => c * (d.k > 0 ? 1.1 : 1 / 1.1))));
         else if (d.kind === 'tilt' && d.arrow) {
@@ -12411,8 +12412,8 @@
       const sw = e.key === '\\' || e.key === 'ű' || e.key === 'Ű' || e.code === 'Backslash';
       const free = gg?.free && !e.shiftKey && !ggDrag ? e.key.toLowerCase() : '';
       const axis = ['x', 'y', 'z'].includes(free) ? free : null;
-      // its tools: ' (á on a Hungarian keyboard) turns, s sizes, g moves; r stays the flight's (up)
-      const tool = free ? (e.key === "'" || free === 'á' || e.code === 'Quote' ? 'rotate' : { s: 'scale', g: 'move' }[free] ?? null) : null;
+      // its tools: ' (á on a Hungarian keyboard) or s: turn and size; g: move; r stays the flight's (up)
+      const tool = free ? (e.key === "'" || free === 'á' || e.code === 'Quote' || free === 's' ? 'shape' : free === 'g' ? 'move' : null) : null;
       if (!sw && !axis && !tool) return;
       e.preventDefault();
       e.stopImmediatePropagation();
