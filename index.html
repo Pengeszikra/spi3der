@@ -11570,7 +11570,7 @@
     // model's middle along its own axes (X red, Y green, Z blue; the round L / G key beside it switches to the world's axes and
     // back): a drag on one moves the model along that line. The dot in the middle moves it freely across the view, or, with an
     // axis locked (the x y z keys, the HUD's X Y Z), along that axis. The round + key makes a copy beside it (no key needed).
-    // ' (á) or s (or the round tool key: ↔ ⟳) is its second tool, turn and size in one: three rings, a drag on one turns the
+    // ' (á) (or the round tool key: ↔ ⟳) is its second tool, turn and size in one: three rings, a drag on one turns the
     // model round that axis (about its middle), and the arrows end in squares, a drag on one sizes the model along that axis
     // (the model's own or the world's, by L / G); the dot sizes it evenly, as a whole (or along the locked axis). The key
     // again, or g: move.
@@ -11650,7 +11650,7 @@
       ggLoop();
     };
     const ggHelpEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ggHelp' }));
-    const ggNote = () => gg && (ggHelpEl.textContent = gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${gg.tool === 'move' ? 'arrows move · dot moves freely' : 'rings turn · squares size · dot sizes the whole'} · X Y Z lock · ' s g · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
+    const ggNote = () => gg && (ggHelpEl.textContent = gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${gg.tool === 'move' ? 'arrows move · dot moves freely' : 'rings turn · squares size · dot sizes the whole'} · X Y Z lock · ' turn+size · g move · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
     // \ (ű): the other gizmo, on the model it is on (and for the next ones)
     const ggSwitch = () => {
       ggFreeMode = !ggFreeMode;
@@ -12417,8 +12417,8 @@
       const sw = e.key === '\\' || e.key === 'ű' || e.key === 'Ű' || e.code === 'Backslash';
       const free = gg?.free && !e.shiftKey && !ggDrag ? e.key.toLowerCase() : '';
       const axis = ['x', 'y'].includes(free) ? free : null; // (z stays zen: the gizmo is used in zen too; the Z lock is the HUD's Z key)
-      // its tools: ' (á on a Hungarian keyboard) or s: turn and size; g: move; r stays the flight's (up)
-      const tool = free ? (e.key === "'" || free === 'á' || e.code === 'Quote' || free === 's' ? 'shape' : free === 'g' ? 'move' : null) : null;
+      // its tools: ' (á on a Hungarian keyboard): turn and size; g: move. W A S D, the arrows and R F stay the flight's.
+      const tool = free ? (e.key === "'" || free === 'á' || e.code === 'Quote' ? 'shape' : free === 'g' ? 'move' : null) : null;
       if (!sw && !axis && !tool) return;
       e.preventDefault();
       e.stopImmediatePropagation();
