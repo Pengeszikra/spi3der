@@ -307,6 +307,25 @@ export const createScene = () => {
     stretchSprings();
     return names;
   };
+  // An instance that was moved stays an instance: its placement follows the move (`map`: where a point goes; `scale`: the even
+  // size change; `yaws`: the turns about Y that may have been made, radians). Only a placement that gives the very mesh the
+  // object now has is kept; anything else (an uneven size, a tilt) leaves the record as it was, and the object is then stored
+  // as a plain mesh.
+  const refit = (names, map, { scale = 1, yaws = [0] } = {}) => {
+    for (const n of names) {
+      const p = instances.get(n);
+      if (!p || !protos.has(p.proto)) continue;
+      const at = map(p.at);
+      for (const yaw of yaws) {
+        const rot = p.rot || yaw ? [p.rot?.[0] ?? 0, (p.rot?.[1] ?? 0) + yaw] : null;
+        const next = { ...p, at, scale: p.scale * scale, ...(rot ? { rot } : {}) };
+        if (sameMesh(objects.get(n), placed(protos.get(p.proto), next))) {
+          instances.set(n, next);
+          break;
+        }
+      }
+    }
+  };
   // what a unit carries (glued to it, held by it, and their groups) follows its move from `before` to `after` (the rigid map
   // that takes the one mesh to the other)
   const carriedMove = (u, before, after) => {
@@ -315,6 +334,7 @@ export const createScene = () => {
     if (!others.length) return [];
     const map = rigidBetween(before, after);
     for (const m of others) objects.set(m, { ...objects.get(m), positions: objects.get(m).positions.map(map) });
+    refit(others, map);
     return others;
   };
   const stretchSprings = () => {
@@ -482,30 +502,33 @@ export const createScene = () => {
         let mesh = before;
         const { min, max } = extent(mesh);
         const c = a.pivot !== undefined ? vec3(a.pivot, 'pivot') : [0, 1, 2].map((i) => (min[i] + max[i]) / 2);
-        if (a.scale !== undefined) {
-          const s = isNum(a.scale) ? [a.scale, a.scale, a.scale] : vec3(a.scale, 'scale');
-          if (!s.every((v) => v > 0)) fail('scale must be positive');
-          mesh = { ...mesh, positions: mesh.positions.map((p) => p.map((v, i) => c[i] + (v - c[i]) * s[i])) };
-        }
-        if (a.rotate_x !== undefined) mesh = turnAbout(mesh, [1, 0, 0], (number(a.rotate_x, 'rotate_x') * Math.PI) / 180, c);
-        if (a.rotate_z !== undefined) mesh = turnAbout(mesh, [0, 0, 1], (number(a.rotate_z, 'rotate_z') * Math.PI) / 180, c);
-        if (a.rotate_y !== undefined) {
-          const yaw = (number(a.rotate_y, 'rotate_y') * Math.PI) / 180;
-          mesh = rotate(mesh, { yaw }, c);
-        }
-        if (a.move !== undefined) {
-          const d = vec3(a.move, 'move');
-          mesh = { ...mesh, positions: mesh.positions.map((p) => p.map((v, i) => v + d[i])) };
-        }
+        const s3 = a.scale === undefined ? null : isNum(a.scale) ? [a.scale, a.scale, a.scale] : vec3(a.scale, 'scale');
+        if (s3 && !s3.every((v) => v > 0)) fail('scale must be positive');
+        const rx = a.rotate_x === undefined ? null : (number(a.rotate_x, 'rotate_x') * Math.PI) / 180;
+        const rz = a.rotate_z === undefined ? null : (number(a.rotate_z, 'rotate_z') * Math.PI) / 180;
+        const yaw = a.rotate_y === undefined ? null : (number(a.rotate_y, 'rotate_y') * Math.PI) / 180;
+        const d = a.move === undefined ? null : vec3(a.move, 'move');
+        // the whole step on a mesh (the same for the unit and, below, for an instance's foot)
+        const step = (m) => {
+          if (s3) m = { ...m, positions: m.positions.map((p) => p.map((v, i) => c[i] + (v - c[i]) * s3[i])) };
+          if (rx !== null) m = turnAbout(m, [1, 0, 0], rx, c);
+          if (rz !== null) m = turnAbout(m, [0, 0, 1], rz, c);
+          if (yaw !== null) m = rotate(m, { yaw }, c);
+          if (d) m = { ...m, positions: m.positions.map((p) => p.map((v, i) => v + d[i])) };
+          return m;
+        };
+        mesh = step(mesh);
         const along = carriedMove(u, before, mesh);
         setUnit(u, mesh);
+        // a moved, evenly sized or Y-turned instance is still an instance (a tilt or an uneven size makes it a plain mesh)
+        if (rx === null && rz === null && (!s3 || (s3[0] === s3[1] && s3[1] === s3[2]))) refit(u.names, (q) => step({ positions: [q], faces: [] }).positions[0], { scale: s3 ? s3[0] : 1, yaws: yaw ? [yaw, -yaw] : [0] });
         stretchSprings();
         return { ...unitSummary(u, mesh), ...(along.length ? { moved_along: along } : {}) };
       },
     },
     {
       name: 'instance',
-      description: 'Place copies of an object or of a group (the prototype `source`): model one pine tree, one needle ring or one rock, then scatter it. Each copy is its own object (a group source: one object per member, named <copy>.<member>, grouped as <copy>, so it moves as one), placed by its FOOT (the middle of the bottom of the source\'s bounding box) at `at`, scaled (`scale`: a number, or [sx, sy, sz]) and turned about its foot (rotate_x, then rotate_z, then rotate_y, degrees, as transform), with `color` (every face one color) or `colors` ({ "#old": "#new" }: a slightly different material per copy). One copy: `name` + the placement. Many in one step: `copies` [{ name?, at, scale, rotate_x, rotate_y, rotate_z, color, colors }], each taking the top-level values as defaults; unnamed copies are called <name>-1, <name>-2... The prototype is the source as it is now (later edits of the source do not change the copies). Copies with a uniform scale, no rotate_z and no `colors` are stored compactly: the scene keeps the shape once (format v2 prototypes, like the viewer\'s stars) and one short record per copy, so links stay small. A copy can be edited like any object afterwards (it is then stored as a plain mesh).',
+      description: 'Place copies of an object or of a group (the prototype `source`): model one pine tree, one needle ring or one rock, then scatter it. Each copy is its own object (a group source: one object per member, named <copy>.<member>, grouped as <copy>, so it moves as one), placed by its FOOT (the middle of the bottom of the source\'s bounding box) at `at`, scaled (`scale`: a number, or [sx, sy, sz]) and turned about its foot (rotate_x, then rotate_z, then rotate_y, degrees, as transform), with `color` (every face one color) or `colors` ({ "#old": "#new" }: a slightly different material per copy). One copy: `name` + the placement. Many in one step: `copies` [{ name?, at, scale, rotate_x, rotate_y, rotate_z, color, colors }], each taking the top-level values as defaults; unnamed copies are called <name>-1, <name>-2... The prototype is the source as it is now (later edits of the source do not change the copies). Copies with a uniform scale, no rotate_z and no `colors` are stored compactly: the scene keeps the shape once (format v2 prototypes, like the viewer\'s stars) and one short record per copy, so links stay small. A copy can be edited like any object afterwards (it is then stored as a plain mesh; moving a copy, sizing it evenly or turning it about Y with transform, or putting it down with place_on, keeps it an instance).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -669,6 +692,7 @@ export const createScene = () => {
         mesh = { ...mesh, positions: mesh.positions.map((p) => p.map((v, i) => v + d[i])) };
         const along = carriedMove(u, before, mesh);
         setUnit(u, mesh);
+        if (before.positions.length >= 3) refit(u.names, rigidBetween(before, mesh)); // (put down without a turn: still an instance)
         stretchSprings();
         return { ...unitSummary(u, mesh), ...(along.length ? { moved_along: along } : {}), surface: { object: surface.object, point: rv(surface.point), normal: rv(surface.normal), ...(surface.t !== undefined ? { distance: r6(surface.t) } : {}) } };
       },
