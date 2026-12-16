@@ -640,6 +640,14 @@
     #ggGizmo .gg-fill, #ggGizmo .gg-dot { fill: currentColor; stroke: none; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
     #ggGizmo * { pointer-events: none; } /* (the view grabs the handles by nearness: see ggNearest) */
     #ggGizmo .gg-hit, #ggGizmo .gg-hitc { display: none; }
+    /* the free gizmo: its six arrows in the axes' colours (X red, Y green, Z blue), a locked axis drawn heavier, and its two round keys */
+    #ggGizmo .gg-x { color: #ff6b6b; } #ggGizmo .gg-y { color: #69db7c; } #ggGizmo .gg-z { color: #74c0fc; }
+    #ggGizmo .gg-h.lock .gg-line { stroke-width: 4.2; }
+    #ggGizmo .gg-key circle { fill: rgba(0, 0, 0, 0.45); stroke: currentColor; stroke-width: 1.8; }
+    #ggGizmo .gg-key text { fill: currentColor; font: 600 14px ui-monospace, Menlo, monospace; text-anchor: middle; dominant-baseline: central; }
+    #ggGizmo .gg-key.hot circle { stroke-width: 3.2; }
+    #gameHud.ggfree .etop { display: flex; position: static; }
+    #gameHud.ggfree:not(.editing) .etop :is([data-mode], i) { display: none; } /* (only X Y Z: the axis lock of the free gizmo) */
     #ggGizmo .hot .gg-line, #ggGizmo .gg-line.hot { stroke-width: 3.6; }
     #ggGizmo .gg-dot.hot, #ggGizmo .gg-size.hot { transform-box: fill-box; transform-origin: center; transform: scale(1.35); }
     body.zen #ggGizmo { display: none !important; }
@@ -11190,7 +11198,7 @@
       if (solo) m('/', '#ced4da', 'isolated');
       if (picking) m('I', '#fcc2d7', 'pick');
       if (paintMode && materials[ui.paint.current]) m('P', materials[ui.paint.current].color, `paint: ${materials[ui.paint.current].name} (Esc, or the swatch again: off)`);
-      if (gg) m('GG', '#ffd8a8', 'the gg gizmo (Esc: off)');
+      if (gg) m(gg.free ? `GG ${ggLocal ? 'L' : 'G'}${hudAxis ? ` ${hudAxis.toUpperCase()}` : ''}` : 'GG', '#ffd8a8', gg.free ? 'the free gg gizmo (\\: the standing one; Esc: off)' : 'the gg gizmo (\\: the free one; Esc: off)');
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m(brush ? `M ${brush.name}` : 'M', '#e9c46a', brush ? `M puts ${brush.name} (Shift+M over nothing: the prism)` : 'place');
       if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
@@ -11205,6 +11213,7 @@
     const hudEditShow = () => {
       hudModes();
       gameHudEl.classList.toggle('editing', Boolean(editing));
+      gameHudEl.classList.toggle('ggfree', Boolean(gg?.free) && !editing);
       gameHudEl.querySelector('.mid .ggkey')?.classList.toggle('on', Boolean(gg));
       const bk = gameHudEl.querySelector('.mid .bladekey');
       if (bk) bk.textContent = blade ? '.' : 'blade';
@@ -11553,7 +11562,16 @@
     // with the HUD on; Ctrl+D: a copy beside it (a human: another random human) and the gizmo jumps onto it. Off: Esc, Enter.
     // It sits on the model's origin (obj.origin: { at, up }, kept with the model); a model without one gets it at the middle of its
     // bottom, up being up. A group (a character, a Ctrl+G group) is handled as one. Every drag is one undo step (U).
-    let gg = null; // { ids, name, F: the foot, n: the up, u: an axis on the surface (turns with the model) }
+    // The FREE gizmo (\ or ű switches between the two; the choice is kept): it does not stand on surfaces. Six arrows from the
+    // model's middle along its own axes (X red, Y green, Z blue; the round L / G key beside it switches to the world's axes and
+    // back): a drag on one moves the model along that line. The dot in the middle moves it freely across the view, or, with an
+    // axis locked (the x y z keys, the HUD's X Y Z), along that axis. The round + key makes a copy beside it (no key needed).
+    let gg = null; // { ids, name, F: the foot, n: the up, u: an axis on the surface (turns with the model), free: the free gizmo }
+    let ggFreeMode = false; // which gizmo comes out (\ / ű)
+    let ggLocal = true; // the free gizmo's arrows: along the model's own axes (else the world's)
+    try {
+      ggFreeMode = localStorage.getItem('3draft.ggfree') === '1';
+    } catch {}
     let ggTapT = 0; // (the double tap that turned it on: the dblclick waits)
     let ggDrag = null;
     const ggMembers = () => (gg ? gg.ids.map((id) => allObjects().find((o) => o.id === id)).filter(Boolean) : []);
@@ -11616,15 +11634,28 @@
       const u = ggPerp(or.up, or.x ?? localAxesOf(members[0])?.[0] ?? (gg && gg.u));
       ggSetOrigin(members, or.at, or.up, u);
       const name = (members.length > 1 ? groupLeaf(unitPath(members[0])) : null) ?? members[0].name ?? ''; // (a whole human: its name; one object: its own)
-      gg = { ids: members.map((o) => o.id), name, F: or.at, n: or.up, u };
+      gg = { ids: members.map((o) => o.id), name, F: or.at, n: or.up, u, free: ggFreeMode && !members.some((o) => o.temp) };
       ggGroupMemo = { meshes: [], obj: null };
       ggSvg.style.display = 'block';
-      noteObj(`gg ${name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · Esc`);
+      ggNote();
       hudModes();
       ggLoop();
     };
+    const ggNote = () => gg && noteObj(gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): arrows move · dot moves freely (x y z lock) · L/G axes · + copy · \\ the standing gizmo · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
+    // \ (ű): the other gizmo, on the model it is on (and for the next ones)
+    const ggSwitch = () => {
+      ggFreeMode = !ggFreeMode;
+      try {
+        localStorage.setItem('3draft.ggfree', ggFreeMode ? '1' : '0');
+      } catch {}
+      if (gg && !(blade && gg.ids.includes(blade.id))) ((gg.free = ggFreeMode), ggNote());
+      else if (!gg) sceneNote(ggFreeMode ? 'gg: the free gizmo (six arrows along the axes)' : 'gg: the standing gizmo (on the surfaces)');
+      if (!gg?.free && !editing) hudAxis = null; // (the lock belongs to the free gizmo)
+      hudEditShow();
+    };
     const ggOff = () => {
       if (!gg) return;
+      if (gg.free && !editing) hudAxis = null;
       gg = null;
       ggDrag = null;
       ggHandles = [];
@@ -11688,6 +11719,73 @@
       topHit: ggEl('circle', { class: 'gg-hitc', r: '22', 'data-gg': 'tilt' }),
       up: ggEl('path', { class: 'gg-fill gg-size', 'data-gg': 'size', 'data-k': '1' }),
       down: ggEl('path', { class: 'gg-line gg-size', 'data-gg': 'size', 'data-k': '-1' }),
+    };
+    const GF = (() => {
+      const root = ggEl('g', { class: 'gg-free', visibility: 'hidden' });
+      const key = (kind, label) => {
+        const g = ggEl('g', { class: 'gg-key', 'data-gg': kind }, root);
+        const c = ggEl('circle', { r: '15' }, g);
+        const t = ggEl('text', {}, g);
+        t.textContent = label;
+        return { g, c, t };
+      };
+      return {
+        root,
+        arrows: [0, 1, 2, 3, 4, 5].map((k) => {
+          const g = ggEl('g', { class: `gg-h gg-${'xyz'[k >> 1]}`, 'data-gg': 'axis', 'data-k': String(k) }, root);
+          return { g, line: ggEl('path', { class: 'gg-line' }, g), head: ggEl('path', { class: 'gg-fill' }, g) };
+        }),
+        dot: ggEl('circle', { class: 'gg-dot', r: '7', 'data-gg': 'free' }, root),
+        frame: key('frame', 'L'),
+        copy: key('copy', '+'),
+      };
+    })();
+    const ggStanding = () => [G.shaft, G.ring, G.dot, G.topc, G.up, G.down, ...G.arrows.map((a) => a.g), ...G.tilts.map((a) => a.g)];
+    // the free gizmo's middle (the middle of the model's bounds) and its three axes (the model's own, or the world's)
+    let ggMidMemo = { mesh: null, c: null, r: 1 };
+    const ggMid = (o) => {
+      if (ggMidMemo.mesh !== o.mesh) {
+        const b = bounds(o.mesh);
+        ggMidMemo = { mesh: o.mesh, c: b.center, r: Math.max(b.radius, 1e-3) };
+      }
+      return ggMidMemo;
+    };
+    const ggAxes = () => (ggLocal ? [gg.u, gg.n, vcross(gg.u, gg.n)] : [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    const ggDrawFree = (o) => {
+      for (const el of ggStanding()) el.setAttribute('visibility', 'hidden');
+      GF.root.setAttribute('visibility', 'visible');
+      const { c, r } = ggMid(o);
+      const C = ggScreen(c);
+      if (!C) return void (ggSvg.style.visibility = 'hidden');
+      ggSvg.style.visibility = 'visible';
+      const px = (gcam.ortho ? 1 : Math.max(1e-9, project(gcam, c).depth)) / gcam.k;
+      const L = Math.max(r * 1.15, 84 * px); // (never shorter than a finger can hold)
+      const axes = ggAxes();
+      const hs = [];
+      ggHandles = hs;
+      let low = C.y;
+      GF.arrows.forEach((ar, k) => {
+        const a = axes[k >> 1].map((v) => v * (k & 1 ? -1 : 1));
+        const p0 = ggScreen(c.map((v, i) => v + a[i] * L * 0.22));
+        const p1 = ggScreen(c.map((v, i) => v + a[i] * L));
+        ar.g.classList.toggle('lock', hudAxis === 'xyz'[k >> 1]);
+        if (!p0 || !p1 || Math.hypot(p1.x - p0.x, p1.y - p0.y) < 6) return ar.g.setAttribute('visibility', 'hidden'); // (seen end on)
+        ar.g.setAttribute('visibility', 'inherit');
+        ar.line.setAttribute('d', ggSeg(p0, p1));
+        ar.head.setAttribute('d', ggHead(p0, p1, 11));
+        low = Math.max(low, p1.y + 12);
+        hs.push({ kind: 'axis', k, arrow: true, el: ar.g, rank: 2, pts: [p0, { x: p1.x + (p1.x - p0.x) * 0.2, y: p1.y + (p1.y - p0.y) * 0.2 }] });
+      });
+      GF.dot.setAttribute('cx', C.x.toFixed(1));
+      GF.dot.setAttribute('cy', C.y.toFixed(1));
+      hs.push({ kind: 'free', k: 0, arrow: false, el: GF.dot, rank: 3, pts: [C] });
+      // the two round keys under the gizmo: the axes (L: the model's own, G: the world's) and + (a copy)
+      GF.frame.t.textContent = ggLocal ? 'L' : 'G';
+      [GF.frame, GF.copy].forEach((b, i) => {
+        const at = { x: C.x + (i ? 22 : -22), y: low + 30 };
+        b.g.setAttribute('transform', `translate(${at.x.toFixed(1)},${at.y.toFixed(1)})`);
+        hs.push({ kind: i ? 'copy' : 'frame', k: 0, arrow: false, key: true, el: b.g, rank: 0, pts: [at] });
+      });
     };
     const ggScreen = (p) => {
       const q = project(gcam, p);
@@ -11862,6 +11960,9 @@
       const forBlade = Boolean(blade && gg.ids.includes(blade.id));
       if (!o || (editing && !forBlade) || (!document.body.classList.contains('hud') && !forBlade) || viewOnly) return ggOff();
       if (!gcam) return;
+      if (gg.free && !forBlade) return ggDrawFree(o);
+      GF.root.setAttribute('visibility', 'hidden');
+      for (const el of [G.shaft, G.ring, G.dot, G.topc, G.up, G.down]) el.setAttribute('visibility', 'visible');
       const { R, top, w } = ggFrame(o);
       const at = (p) => ggScreen(p);
       const F = at(gg.F);
@@ -11946,6 +12047,17 @@
       const t = vdot(vsub(p, r.origin), n) / den;
       return t > 0 ? r.origin.map((c, i) => c + r.dir[i] * t) : null;
     };
+    // how far along the line (through p, along the unit a) the point nearest the pointer's ray is, or null when the line runs at the eye
+    const ggOnAxis = (e, p, a) => {
+      if (!gcam) return null;
+      const r = ray(gcam, e.clientX - drawing.left, e.clientY - drawing.top);
+      const d = vnormz(r.dir);
+      const b = vdot(a, d);
+      const den = 1 - b * b;
+      if (den < 1e-4) return null;
+      const w = vsub(p, r.origin);
+      return (b * vdot(d, w) - vdot(a, w)) / den;
+    };
     // the nearest surface along a ray (from `o`, direction `dir`, at most `max` far) among `mesh`'s faces: { point, normal } with the
     // normal against the ray, or null
     const ggDown3 = (mesh, o, dir, max) => {
@@ -12029,7 +12141,7 @@
       for (const h of ggHandles) {
         let d = h.pts.length === 1 ? Math.hypot(p.x - h.pts[0].x, p.y - h.pts[0].y) : Infinity;
         for (let i = 1; i < h.pts.length; i++) d = Math.min(d, ggSegDist(p, h.pts[i - 1], h.pts[i]));
-        if (d > reach) continue;
+        if (d > (h.key ? Math.min(reach, 24) : reach)) continue; // (a round key: only on it)
         const score = d + h.rank * 6; // (a few pixels of preference)
         if (!best || score < best.score) best = { ...h, score };
       }
@@ -12052,6 +12164,22 @@
       ggDrag = { id: e.pointerId, kind, k, arrow: h.arrow, x: e.clientX, y: e.clientY, moved: false, mesh0: o.mesh, meshes0: ggMembers().map((m) => [m.id, m.mesh]), F0: [...gg.F], n0: [...gg.n], u0: [...gg.u], w0: w, R, top0: top, camF };
       if (kind === 'move' || kind === 'rotate' || kind === 'slide') ggDrag.P0 = ggOnPlane(e, gg.F, gg.n);
       if (kind === 'tilt') ggDrag.P0 = ggOnPlane(e, top, camF);
+      if (kind === 'size') {
+        // the size goes by the up as it shows on screen: towards the foot smaller, away from it larger (also seen from below)
+        const a = ggScreen(gg.F), b = ggScreen(top);
+        const l = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
+        ggDrag.sdir = l > 8 ? [(b.x - a.x) / l, (b.y - a.y) / l] : [0, -1];
+      }
+      if (kind === 'axis' || kind === 'free') {
+        const c = ggMid(o).c;
+        const axes = ggAxes();
+        const lock = kind === 'axis' ? k >> 1 : 'xyz'.indexOf(hudAxis ?? '-');
+        ggDrag.C0 = [...c];
+        ggDrag.axis = lock >= 0 ? vnormz(axes[lock]) : null;
+        ggDrag.view = gcam ? vnormz(vsub(c, gcam.eye)) : gg.n;
+        ggDrag.t0 = ggDrag.axis ? ggOnAxis(e, c, ggDrag.axis) : null;
+        ggDrag.P0 = ggDrag.axis ? null : ggOnPlane(e, c, ggDrag.view);
+      }
       const ids = new Set(gg.ids);
       ggDrag.rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => !ids.has(owner(i)?.id)) };
       ggDrag.reach = Math.max(ggSize(o).h, R) * 1.5; // (how far above and below the foot the surface is looked for)
@@ -12105,8 +12233,21 @@
         const turn = rotAbout(n0, a);
         gg.u = turn(u0);
         ggApply((q) => vadd(F0, turn(vsub(q, F0))));
+      } else if (d.kind === 'axis' || d.kind === 'free') {
+        // the free gizmo: along the line, or freely across the view; no surface is looked for
+        let off = null;
+        if (d.axis) {
+          const t = ggOnAxis(e, d.C0, d.axis);
+          if (t !== null && d.t0 !== null) off = d.axis.map((c) => c * (t - d.t0));
+        } else {
+          const P = ggOnPlane(e, d.C0, d.view);
+          if (P && d.P0) off = vsub(P, d.P0);
+        }
+        if (!off) return;
+        gg.F = vadd(F0, off);
+        ggApply((q) => vadd(q, off));
       } else if (d.kind === 'size') {
-        const f = Math.exp(-(e.clientY - d.y) / 140);
+        const f = Math.exp(((e.clientX - d.x) * d.sdir[0] + (e.clientY - d.y) * d.sdir[1]) / 140);
         ggApply((q) => vadd(F0, vsub(q, F0).map((c) => c * f)));
       } else if (d.kind === 'tilt') {
         const P = ggOnPlane(e, d.top0, d.camF);
@@ -12127,6 +12268,8 @@
       if (!o) return;
       if (!d.moved && e.type === 'pointerup') {
         // a tap: ▲ ▼ one size step, a balance arrow a few degrees that way
+        if (d.kind === 'frame') return void ((ggLocal = !ggLocal), ggNote()); // L / G: the model's own axes, the world's
+        if (d.kind === 'copy') return void ggDuplicate(); // +: a copy beside it, the gizmo goes onto it
         ggDrag = d;
         if (d.kind === 'size') ggApply((q) => vadd(d.F0, vsub(q, d.F0).map((c) => c * (d.k > 0 ? 1.1 : 1 / 1.1))));
         else if (d.kind === 'tilt' && d.arrow) {
@@ -12197,6 +12340,18 @@
         e.stopImmediatePropagation();
         ggUp(e);
       }, true);
+    // \ (ű on a Hungarian keyboard): the other gizmo; with the free one out, x y z lock the dot's move to that axis (again: free)
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || editing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '') || e.target?.isContentEditable) return;
+      const sw = e.key === '\\' || e.key === 'ű' || e.key === 'Ű' || e.code === 'Backslash';
+      const axis = gg?.free && !e.shiftKey && ['x', 'y', 'z'].includes(e.key.toLowerCase()) ? e.key.toLowerCase() : null;
+      if (!sw && !axis) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (sw) return void ggSwitch();
+      hudAxis = hudAxis === axis ? null : axis;
+      hudEditShow();
+    }, true);
     // Esc / Enter: the gizmo goes (the changes stay)
     window.addEventListener('keydown', (e) => {
       if (!gg || (e.key !== 'Escape' && e.key !== 'Enter') || ggDrag) return;
@@ -12251,7 +12406,8 @@
       if (!ms.length || !o) return;
       let foot = gg.F;
       let up = gg.n;
-      if (!here) {
+      if (!here && gg.free) foot = vadd(gg.F, vnormz(ggAxes()[0]).map((c) => c * ggMid(o).r * 2.2)); // (free: along its X, no surface looked for)
+      else if (!here) {
         const { h, w } = ggSize(o);
         const at = vadd(gg.F, gg.u.map((c) => c * w * 2.6));
         const reach = Math.max(h, w) * 1.5;
