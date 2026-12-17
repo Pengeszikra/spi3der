@@ -106,7 +106,19 @@ try {
   const d1 = r.ends[1].p.map((c, i) => c - before[1][i]);
   assert.ok(Math.hypot(...d0) > 1e-3 && Math.hypot(...d0.map((c, i) => c - d1[i])) < 1e-6, 'the rod moves both ends together');
 
-  // 6. Esc puts it away; K again too; /ruler on brings it back
+  // 6. with a target (T) the target's size along x, y and z shows too
+  assert.deepEqual(r.dims, [], 'no target: no sizes');
+  await page.mouse.move(on.x, on.y);
+  await sleep(300);
+  await page.keyboard.press('t');
+  await sleep(1500);
+  r = await rl();
+  assert.deepEqual(r.dims, ['x 4 m', 'y 40 cm', 'z 1.2 m'], 'the three sizes of the target: ' + JSON.stringify(r.dims));
+  await page.screenshot({ path: '/tmp/ruler-target.png' });
+  await page.keyboard.press('Escape'); // (the target goes first)
+  await sleep(300);
+
+    // 6. Esc puts it away; K again too; /ruler on brings it back
   await page.keyboard.press('Escape');
   await sleep(200);
   assert.equal(await rl(), null, 'Esc puts the ruler away');

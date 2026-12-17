@@ -645,6 +645,10 @@
     #ruler .rl-end.stuck { fill: currentColor; }
     #ruler .rl-end.hot { r: 10px; }
     #ruler .rl-nums text { fill: currentColor; font: 600 11px ui-monospace, Menlo, monospace; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(0, 0, 0, 0.75); stroke-width: 3px; }
+    #ruler .rl-dim path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-dasharray: 6 4; filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.9)); }
+    #ruler .rl-dim circle { fill: currentColor; }
+    #ruler .rl-dim text { fill: currentColor; font: 700 12px ui-monospace, Menlo, monospace; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(0, 0, 0, 0.8); stroke-width: 3.5px; }
+    #ruler .gg-x { color: #ff6b6b; } #ruler .gg-y { color: #69db7c; } #ruler .gg-z { color: #74c0fc; }
     #ruler .rl-pill rect { fill: rgba(20, 20, 14, 0.82); stroke: currentColor; stroke-width: 1.2; }
     #ruler .rl-pill text { fill: currentColor; font: 700 13px ui-monospace, Menlo, monospace; text-anchor: middle; dominant-baseline: central; }
     #ggGizmo { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: var(--hudInk, #f2ead3); }
@@ -12582,6 +12586,7 @@
       stubs: [rlEl('path', { class: 'rl-stub' }), rlEl('path', { class: 'rl-stub' })],
       ends: [rlEl('circle', { class: 'rl-end', r: '7' }), rlEl('circle', { class: 'rl-end', r: '7' })],
       pill: rlEl('g', { class: 'rl-pill' }),
+      dims: rlEl('g', { class: 'rl-dims' }),
     };
     const rlPillBox = rlEl('rect', { rx: '9', ry: '9' }, RL.pill);
     const rlPillText = rlEl('text', {}, RL.pill);
@@ -12639,6 +12644,7 @@
       cancelAnimationFrame(rulerRaf);
       const tick = () => {
         if (!ruler) return;
+        rulerDims();
         rulerDraw();
         rulerRaf = requestAnimationFrame(tick);
       };
@@ -12733,6 +12739,43 @@
       rlPillBox.setAttribute('height', '22');
       RL.pill.setAttribute('transform', `rotate(${ang.toFixed(1)} ${m.x.toFixed(1)} ${m.y.toFixed(1)})`);
       rulerShape = { A: a, B: b, band };
+    };
+    // With the ruler out and a target (T): the target's size along the three axes (x, y, z), on the edges of its box that meet at
+    // the bottom corner nearest the eye; a group's target: the whole group. The numbers stand upright, outside the box.
+    const rulerDims = () => {
+      const o = lockedObject();
+      const ms = o ? unitOf(o).map((x) => x.mesh).filter((m) => m.positions.length) : [];
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      for (const m of ms) for (const p of m.positions) for (let i = 0; i < 3; i++) ((lo[i] = Math.min(lo[i], p[i])), (hi[i] = Math.max(hi[i], p[i])));
+      if (!ms.length || !gcam) return void (RL.dims.style.display = 'none');
+      // the bottom corner nearest the eye, and from it one edge along each axis
+      const c = [0, 1, 2].map((i) => (i === 1 ? lo[1] : Math.abs(gcam.eye[i] - lo[i]) < Math.abs(gcam.eye[i] - hi[i]) ? lo[i] : hi[i]));
+      const mid = ggScreen(lo.map((v, i) => (v + hi[i]) / 2));
+      const C = ggScreen(c);
+      if (!mid || !C) return void (RL.dims.style.display = 'none');
+      RL.dims.style.display = '';
+      RL.dims.replaceChildren();
+      ['x', 'y', 'z'].forEach((name, i) => {
+        const size = hi[i] - lo[i];
+        const far = [...c];
+        far[i] = c[i] === lo[i] ? hi[i] : lo[i];
+        const F = ggScreen(far);
+        if (!F) return;
+        const g = rlEl('g', { class: `rl-dim gg-${name}` }, RL.dims);
+        rlEl('path', { d: ggSeg(C, F) }, g);
+        for (const p of [C, F]) rlEl('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: '3' }, g);
+        // the number beside the middle of the edge, across it on the side away from the box's middle, clear of the line
+        const m = { x: (C.x + F.x) / 2, y: (C.y + F.y) / 2 };
+        const el = Math.hypot(F.x - C.x, F.y - C.y);
+        let ox = el > 1 ? -(F.y - C.y) / el : i === 1 ? -1 : 0;
+        let oy = el > 1 ? (F.x - C.x) / el : i === 1 ? 0 : 1;
+        if (ox * (m.x - mid.x) + oy * (m.y - mid.y) < 0) ((ox = -ox), (oy = -oy));
+        const text = `${name} ${rulerText(Math.max(size, 0))}`;
+        const k = 9 + Math.abs(ox) * text.length * 3.8 + Math.abs(oy) * 9;
+        const t = rlEl('text', { x: (m.x + ox * k).toFixed(1), y: (m.y + oy * k).toFixed(1) }, g);
+        t.textContent = text;
+      });
     };
     // the handle nearest the pointer: an end (within 22 px), else the band (inside it, or within 8 px of the rod)
     const rulerNearest = (e) => {
@@ -13623,7 +13666,7 @@
       j: { cap: 'J', sub: 'pose', cat: 'red', text: 'Pose mode on the figure under the cross (or the target): 1 rest, 2 T, 3 wave, 4 sit, 5 phone, 6 walk, 7 run; Enter keeps the pose (one U takes it back), J or Esc leaves and the figure goes back as it was.' },
       h: { cap: 'H', sub: 'human', cat: 'red', text: 'Shift+H: a random human on the surface under the cross (in front of the camera over empty space), with the gg gizmo on it (with the HUD); Ctrl+D then puts another random human beside it.' },
       ';': { cap: ';', sub: 'freeze', title: '; (é on a Hungarian keyboard)', cat: 'teal', text: 'Freeze: everything that moves stands still (flying, orbiting, dragging the view), so the cursor can work. The speed is kept; the key again carries on with it.' },
-      k: { cap: 'K', sub: 'ruler', cat: 'teal', text: 'Ruler: a measuring rod from the surface under the cross; drag an end and it sticks to the surface under the pointer (off the surfaces it moves across the view), drag the rod to move it. Its scale and length always face you. K or Esc puts it away.' },
+      k: { cap: 'K', sub: 'ruler', cat: 'teal', text: 'Ruler: a measuring rod from the surface under the cross; drag an end and it sticks to the surface under the pointer (off the surfaces it moves across the view), drag the rod to move it. Its scale and length always face you. With a target (T) the target\'s size along x, y and z shows too. K or Esc puts it away.' },
       l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
       enter: { cap: 'Enter', sub: 'find', cat: 'teal', w: 2.2, title: 'Enter', text: 'Find: a box in the middle of the screen, type a name, Enter targets it. / starts a command: /l (load) searches the scene list.', edit: 'Saw: cuts along the marked plane. Shift+Enter: the find / command box in the edit mode too.' },
       shift: { cap: 'Shift', sub: 'paint', cat: 'slate', w: 2.4, title: 'Shift', text: 'Shift+Tab: previous target. Painting is Ctrl+click (Cmd on a Mac).', edit: 'Shift+click adds to the selection or takes from it. The arrows fly here too (as Shift+W A S D R F: plain, the letters are edit keys).', run: false },
@@ -14975,7 +15018,7 @@
         pose: () => (posing ? { name: posing.name, anim: posing.anim, objects: posing.objs.map((o) => o.name), joints: posing.joints, skinned: skinned(), rigPx: rigPixels(posing.joints), sceneFaces: scene.faces.length } : null),
         hint: () => poseHint,
         meshes: () => allObjects().map((o) => o.mesh),
-        ruler: () => ruler && { ends: ruler.map((x) => ({ p: [...x.p], n: x.n && [...x.n] })), length: Math.hypot(...vsub(ruler[1].p, ruler[0].p)), screen: rulerShape && { A: rulerShape.A, B: rulerShape.B }, nums: [...rulerSvg.querySelectorAll('.rl-nums text')].map((t) => ({ text: t.textContent, rot: t.getAttribute('transform') })), pill: rlPillText.textContent }, // the ruler (K)
+        ruler: () => ruler && { dims: [...rulerSvg.querySelectorAll('.rl-dim text')].map((t) => t.textContent), ends: ruler.map((x) => ({ p: [...x.p], n: x.n && [...x.n] })), length: Math.hypot(...vsub(ruler[1].p, ruler[0].p)), screen: rulerShape && { A: rulerShape.A, B: rulerShape.B }, nums: [...rulerSvg.querySelectorAll('.rl-nums text')].map((t) => ({ text: t.textContent, rot: t.getAttribute('transform') })), pill: rlPillText.textContent }, // the ruler (K)
         gizmo: () => gg && { ids: [...gg.ids], free: Boolean(gg.free), tool: gg.tool, alt: ggAltSticky, handles: ggHandles.map((h) => ({ kind: h.kind, k: h.k, pts: h.pts })) }, // the gg gizmo's handles on screen (page pixels)
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
