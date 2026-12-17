@@ -79,7 +79,7 @@ try {
   await native.evaluate(() => document.getElementById('studio').click());
   for (let i = 0; i < 40; i++) { v = await lastView(); if (v?.studio === false) break; await page.waitForTimeout(250); }
   assert.equal(v?.studio, false, 'the studio switch of the editor reaches the shared scene');
-  assert.equal(await native.evaluate(() => KEYMAP.k), undefined, 'K has no command');
+  assert.equal(await native.evaluate(() => KEYMAP.k), 'ruler', 'K is the ruler, not the studio light');
   console.log('view switches over the widget: OK');
   await page.screenshot({ path: '/tmp/inline-widget.png' });
   console.log('inline widget browser test passed');
