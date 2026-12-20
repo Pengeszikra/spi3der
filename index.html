@@ -1073,6 +1073,7 @@
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
     <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
     <label class="org" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
+    <label class="org" title="Curve: the faces of this material are a smooth surface and the mesh its cage (Q edits the cage, the surface follows); neighbouring faces of it melt into one smooth skin, ` or í in Q makes the picked lines sharp. The slider: how smooth (0 flat … 1 fully). /curve res N: how fine">curve <span class="orgctl"><input type="checkbox" id="p-curve" aria-label="curve" /><input type="range" id="p-curvek" min="0.05" max="1" step="0.05" aria-label="smoothness" /></span><span id="v-curvek"></span></label>
     <label class="shader" title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
     <div class="picker" id="picker">
       <div class="sv" id="pickSV" aria-label="Saturation and brightness"><i id="pickDot"></i></div>
@@ -1111,7 +1112,7 @@
       <span>speed <b id="speed">0·0·0</b></span>
       <span>pick <b id="pick" title="who answers picking: js or the HEXAW kernel">js</b></span>
       <span>objects <b id="count">0</b></span>
-      <span id="matMode" hidden title="plot: the material (under the cross, or the chosen one) draws data · organic: the edited object, the one under the cross or the chosen material has an organic body">mode <b>–</b></span>
+      <span id="matMode" hidden title="plot: the material (under the cross, or the chosen one) draws data · organic: the edited object, the one under the cross or the chosen material has an organic body · curve: its faces are a smooth surface, the mesh its cage">mode <b>–</b></span>
       <span>view <b id="mode">svg</b></span>
       <span>live <b id="live" title="MCP link">off</b></span>
       <span class="surface" id="surface">surface <b>–</b></span>
@@ -1315,6 +1316,8 @@
     import { encodeGif, visibleBox } from './src/gif.js';
     import { samplePlot, PLOT_TYPES, PLOT_TYPES_3D } from './src/plot.js';
     import { packScene, unpackScene } from './src/scene-pack.js';
+    import { addControls, dropControls, splineMesh, hasSpline, setCrease, isCrease, curvedFaces, previewLevels } from './src/spline.js';
+    import { unpackMesh } from './src/derive/pack.js';
     import { hasOrganic, organicMesh, joinMeshes, thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
@@ -1695,7 +1698,7 @@
       for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
       return (h >>> 0).toString(36);
     };
-    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE || m.plot).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}:${m.plot ? plotHash(m.plot) : '-'}:${m.plot ? m.color : ''}`).join('|');
+    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE || m.plot || m.curve > 0).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}:${m.plot ? plotHash(m.plot) : '-'}:${m.plot ? m.color : ''}:${m.curve ?? 0}:${m.curveRes ?? 8}`).join('|');
     // the organic body (rods and balls melted into one) is worked out in a worker (src/organic/worker.js), so a big one does not
     // stop the program: until it comes, the object shows its last body (or none), then the scene is rebuilt with the new one
     const organicDone = new WeakMap(); // mesh -> { sig, body }
@@ -1751,9 +1754,101 @@
       }
       return organicLast.get(o.id) ?? null;
     };
+    // ---- curved surfaces (src/spline.js) and the walls on them worked out in a worker (src/derive/worker.js), so editing never
+    // waits: until a result comes the object shows its last one (or its cage), then the scene is rebuilt. Only what changed is
+    // asked for (a mesh and the palette's signature); in Q, while something is dragged, a light preview of the surface, and once
+    // it is let go the full surface and, behind it, the walls for out of Q: leaving Q finds them ready.
+    const derivedDone = new WeakMap(); // mesh -> { sig, surface, hard }
+    const derivedLast = new Map(); // object id -> { seq, surface, hard }: shown meanwhile
+    const derivedWant = new Map(); // object id -> { mesh, sig, surface, hard }
+    const derivedSent = new Map(); // seq -> { id, mesh, sig, surface, hard, parts }
+    let derivedWorker; // Worker | null (none: worked out here)
+    let derivedSeq = 0;
+    let derivedRaf = 0;
+    const derivedSend = () => {
+      if (derivedSent.size || !derivedWant.size) return;
+      const [id, w] = derivedWant.entries().next().value;
+      derivedWant.delete(id);
+      if (derivedWorker === undefined) {
+        try {
+          derivedWorker = new Worker(new URL('./src/derive/worker.js', import.meta.url), { type: 'module' });
+          derivedWorker.onmessage = (e) => derivedGot(e.data);
+          derivedWorker.onerror = () => {
+            derivedWorker = null;
+            const was = [...derivedSent.values()];
+            derivedSent.clear();
+            for (const x of was) derivedWant.set(x.id, x);
+            derivedSend();
+          };
+        } catch {
+          derivedWorker = null;
+        }
+      }
+      const seq = ++derivedSeq;
+      const job = { ...w, id, parts: (w.surface || w.hard ? 1 : 0) + (w.hard ? 1 : 0) }; // (hard: the full surface comes too)
+      derivedSent.set(seq, job);
+      const mesh = { positions: w.mesh.positions, faces: w.mesh.faces, ...(w.mesh.edges ? { edges: w.mesh.edges } : {}), ...(w.mesh.points ? { points: w.mesh.points } : {}) };
+      if (derivedWorker) return void derivedWorker.postMessage({ id, seq, mesh, palette: paletteMap, surface: w.surface, hard: w.hard });
+      // (no worker: here, at once)
+      const full = w.hard || w.surface === true;
+      const sp = splineMesh(mesh, paletteMap, full ? {} : w.surface);
+      derivedGot({ id, seq, part: 'surface', plain: { mesh: sp.mesh, src: sp.src }, curved: [...sp.curved], levels: full ? null : w.surface.levels }, true);
+      if (w.hard) {
+        const h = thickMesh(mesh, paletteMap, { organic: 'skip', spline: sp });
+        derivedGot({ id, seq, part: 'hard', plain: { mesh: h.mesh, src: h.src }, labels: h.labels ?? null }, true);
+      }
+    };
+    const derivedGot = (r, here = false) => {
+      const job = derivedSent.get(r.seq);
+      if (!job) return;
+      if (--job.parts <= 0) derivedSent.delete(r.seq);
+      if (r.error) console.warn('[curve]', r.error);
+      else {
+        const m = r.plain ?? unpackMesh(r[r.part]);
+        let entry = derivedDone.get(job.mesh);
+        if (!entry || entry.sig !== job.sig) derivedDone.set(job.mesh, (entry = { sig: job.sig }));
+        let made;
+        if (r.part === 'surface') {
+          const curved = new Set(r.curved);
+          made = { positions: m.mesh.positions, faces: m.mesh.faces.filter((_, k) => curved.has(m.src[k])), full: r.levels === null };
+        } else made = { mesh: m.mesh, src: m.src, labels: r.labels };
+        entry[r.part] = made;
+        const last = derivedLast.get(job.id) ?? { seq: 0 };
+        if (r.seq >= (last.part?.[r.part] ?? 0)) derivedLast.set(job.id, { ...last, [r.part]: made, part: { ...(last.part ?? {}), [r.part]: r.seq } });
+        if (!here && job.sig === thickSig && !derivedRaf) derivedRaf = requestAnimationFrame(() => ((derivedRaf = 0), rebuild(), redraw()));
+      }
+      if (!here) derivedSend();
+    };
+    /** What there is now of an object's curved surface (surface: true, or { levels }: a preview) and walls (hard), asking the
+     * worker for what is missing: { surface, hard } (each null until a first one comes). */
+    const derived = (o, want) => {
+      const d = derivedDone.get(o.mesh);
+      const ok = d && d.sig === thickSig ? d : null;
+      const needSurface = want.surface && !(ok?.surface && (want.surface !== true || ok.surface.full)) ? want.surface : false;
+      const needHard = Boolean(want.hard && !ok?.hard);
+      if (needSurface || needHard) {
+        const covered = [...derivedSent.values()].some((j) => j.id === o.id && j.mesh === o.mesh && j.sig === thickSig && (!needSurface || j.hard || (j.surface && (needSurface !== true || j.surface === true))) && (!needHard || j.hard));
+        if (!covered) {
+          derivedWant.set(o.id, { mesh: o.mesh, sig: thickSig, surface: needSurface, hard: needHard });
+          derivedSend();
+        }
+      }
+      const now = derivedDone.get(o.mesh); // (worked out here, at once)
+      const best = now && now.sig === thickSig ? now : ok;
+      const last = derivedLast.get(o.id);
+      return { surface: best?.surface ?? last?.surface ?? null, hard: best?.hard ?? last?.hard ?? null };
+    };
     const thickOf = (o) => {
       if (!needsThick(o.mesh, paletteMap)) return { mesh: o.mesh, src: null };
       const body = organicOf(o);
+      if (hasSpline(o.mesh, paletteMap)) {
+        const hard = derived(o, { hard: true }).hard ?? { mesh: o.mesh, src: null };
+        const had = thickCache.get(o.mesh);
+        if (had && had.hard === hard && had.body === body) return had;
+        const out = body?.faces.length ? { ...joinMeshes(hard.mesh, hard.src, body), labels: hard.labels, hard, body } : { ...hard, hard, body };
+        thickCache.set(o.mesh, out);
+        return out;
+      }
       const had = thickCache.get(o.mesh);
       if (had && had.sig === thickSig && had.body === body) return had;
       const hard = had && had.sig === thickSig ? had.hard : thickMesh(o.mesh, paletteMap, { organic: 'skip' });
@@ -1763,15 +1858,29 @@
     };
     // Q: the thin model to work on, with its organic body over it, see-through (the ghost copies of its materials) and not felt
     const GHOST = '\u0001ghost';
+    // a curved object (src/spline.js): its curved cage faces see-through (still felt: the face tools work on them), the curved
+    // surface under them shown but not felt
+    const CAGE = '\u0001cage';
     const editMade = (o) => {
       const body = organicOf(o);
-      if (!body?.faces.length) return { mesh: o.mesh, src: null };
+      let out = { mesh: o.mesh, src: null };
+      if (hasSpline(o.mesh, paletteMap)) {
+        // (dragging: a light preview; still: the full surface, and the walls for out of Q behind it)
+        const { surface } = derived(o, xf ? { surface: { levels: previewLevels(o.mesh, paletteMap) } } : { surface: true, hard: true });
+        const curved = curvedFaces(o.mesh, paletteMap);
+        const cage = { ...o.mesh, faces: o.mesh.faces.map((f, i) => (curved.has(i) ? { ...f, mat: CAGE } : f)) };
+        out = surface ? joinMeshes(cage, null, surface) : { mesh: cage, src: null };
+      }
+      if (!body?.faces.length) return out;
       const ghost = { positions: body.positions, faces: body.faces.map((f) => ({ ...f, mat: `${f.mat}${GHOST}` })) };
-      return joinMeshes(o.mesh, null, ghost);
+      return joinMeshes(out.mesh, out.src, ghost);
     };
     // the face of an object's own mesh that a face of the scene was made from (-1: a sphere or a cylinder of an edge or point)
     const ownerOf = (obj) => owners.find((w) => w.obj === obj);
-    const localFace = (w, face) => (w ? (w.src ? (w.src[face - w.start] ?? -1) : face - w.start) : -1);
+    const localFace = (w, face) => {
+      const k = w ? (w.src ? (w.src[face - w.start] ?? -1) : face - w.start) : -1;
+      return k < (w?.obj.mesh.faces.length ?? 0) ? k : -1; // (a surface still being worked out may have come from an older mesh)
+    };
     // the edges and points with a material but no thickness: lines and dots in the view (marks), per colour
     let thickLines = null;
     const thickMarks = () => {
@@ -1781,6 +1890,20 @@
           if (!w.obj.mesh.edges?.length && !w.obj.mesh.points?.length) continue;
           const lm = lineMarks(w.obj.mesh, paletteMap, { all: w.obj === editing });
           for (const l of lm.lines) (byColor.get(l.color) ?? byColor.set(l.color, []).get(l.color)).push(l.pts);
+          // Q: an edge's control points (src/spline.js) on handles from its ends, and the curve itself
+          if (w.obj === editing) {
+            const P = w.obj.mesh.positions;
+            for (const e of w.obj.mesh.edges ?? []) {
+              if (isCrease(e) && P[e.v[0]] && P[e.v[1]]) (byColor.get('#ff5fc8') ?? byColor.set('#ff5fc8', []).get('#ff5fc8')).push([P[e.v[0]], P[e.v[1]]]);
+              if (!e.c || !P[e.c[0]] || !P[e.c[1]]) continue;
+              const h = byColor.get('#ffb703') ?? byColor.set('#ffb703', []).get('#ffb703');
+              h.push([P[e.v[0]], P[e.c[0]]], [P[e.v[1]], P[e.c[1]]]);
+              const c = [P[e.v[0]], P[e.c[0]], P[e.c[1]], P[e.v[1]]];
+              const at = (t) => [0, 1, 2].map((k) => (1 - t) ** 3 * c[0][k] + 3 * (1 - t) ** 2 * t * c[1][k] + 3 * (1 - t) * t * t * c[2][k] + t ** 3 * c[3][k]);
+              const g = byColor.get('#8ecae6') ?? byColor.set('#8ecae6', []).get('#8ecae6');
+              for (let k = 0; k < 16; k++) g.push([at(k / 16), at((k + 1) / 16)]);
+            }
+          }
           dots.push(...lm.dots);
         }
         thickLines = { lines: [...byColor].map(([color, lines]) => ({ name: 'mat-lines', color, width: 2, opacity: 1, lines })), dots };
@@ -7113,8 +7236,9 @@
       NONE_MAT,
     ];
     let materials = MATERIALS.map((m) => ({ ...m }));
+    const CAGE_MAT = { color: '#9fc3e0', metal: 0, rough: 1, alpha: 0.16, emit: 0, soft: 0 }; // (Q: the see-through cage of a curved surface)
     // (+ the ghost of every organic material: its body in Q, see-through)
-    const toMap = () => (materials.some((m) => m.name === NONE) || materials.push({ ...NONE_MAT }), Object.fromEntries([...materials.map(({ name, ...m }) => [name, m]), ...materials.filter((m) => m.organic).map(({ name, ...m }) => [`${name}${GHOST}`, { ...m, alpha: Math.min(m.alpha ?? 1, 0.3), thick: 0, organic: false }])]));
+    const toMap = () => (materials.some((m) => m.name === NONE) || materials.push({ ...NONE_MAT }), Object.fromEntries([...materials.map(({ name, ...m }) => [name, m]), ...materials.filter((m) => m.organic).map(({ name, ...m }) => [`${name}${GHOST}`, { ...m, alpha: Math.min(m.alpha ?? 1, 0.3), thick: 0, organic: false }]), [CAGE, CAGE_MAT]]));
     let paletteMap = toMap(); // what the renderers get: a NEW object on every change, so they rebuild
     const syncPalette = () => {
       paletteMap = toMap();
@@ -7171,6 +7295,10 @@
       document.getElementById('p-blend').value = blendOf(m);
       document.getElementById('p-blend').disabled = m.organic !== true;
       document.getElementById('v-blend').textContent = blendOf(m).toFixed(2);
+      document.getElementById('p-curve').checked = m.curve > 0;
+      document.getElementById('p-curvek').value = m.curve > 0 ? m.curve : curveWas(m);
+      document.getElementById('p-curvek').disabled = !(m.curve > 0);
+      document.getElementById('v-curvek').textContent = (m.curve > 0 ? m.curve : curveWas(m)).toFixed(2);
       document.getElementById('p-url').value = m.url ?? m.scene ?? m.image ?? '';
       const plotEl = document.getElementById('p-plot');
       plotEl.closest('label').hidden = !m.plot;
@@ -7198,6 +7326,27 @@
       swatchSig = '';
       if (!paletteEl.hidden) showPalette();
     };
+    // curve: the switch and how smooth (src/spline.js); off keeps the slider's value for the next on
+    const curveLast = new Map(); // material name -> its strength while off
+    const curveWas = (m) => curveLast.get(m.name) ?? 1;
+    const setCurve = (m, on, k) => {
+      if (k !== undefined) curveLast.set(m.name, k);
+      if (on) m.curve = k ?? (m.curve > 0 ? m.curve : curveWas(m));
+      else {
+        if (m.curve > 0) curveLast.set(m.name, m.curve);
+        delete m.curve;
+      }
+      saveMaterial(m);
+      syncPalette();
+      swatchSig = '';
+      if (!paletteEl.hidden) showPalette();
+    };
+    document.getElementById('p-curve').addEventListener('change', (e) => setCurve(materials[ui.paint.current], e.target.checked));
+    document.getElementById('p-curvek').addEventListener('input', (e) => {
+      const m = materials[ui.paint.current];
+      document.getElementById('v-curvek').textContent = Number(e.target.value).toFixed(2);
+      setCurve(m, m.curve > 0, Number(e.target.value));
+    });
     document.getElementById('p-org').addEventListener('change', (e) => setOrganic(materials[ui.paint.current], e.target.checked));
     document.getElementById('p-blend').addEventListener('input', (e) => {
       const m = materials[ui.paint.current];
@@ -8212,6 +8361,7 @@
         goTo({ pin: eye, center, radius: benchRadius(), dist: d, yaw, pitch });
         setPin({ center, radius: benchRadius() / 1.4 }, 'edit', false);
       }
+      rebuild(); // (Q shows the cage: thin, with its curved surface and organic body)
       showBar();
       redraw();
     };
@@ -10341,17 +10491,18 @@
     // ---- the info line's mode: plot and / or organic (the material under the cross, the chosen one, the edited object)
     const matModeEl = document.getElementById('matMode');
     let modeSeen = null;
-    let matModeNow = { plot: false, organic: false };
+    let matModeNow = { plot: false, organic: false, curve: false };
     frameHooks.mode = () => {
       const cur = materials[ui.paint.current];
       const o = editing ?? (hit && owner(hit.face));
       const m = o?.mesh;
       const plot = Boolean(cur?.plot) || Boolean(m?.faces.some((f) => paletteMap[f.mat]?.plot));
       const organic = Boolean(cur?.organic && cur.thick > 0) || Boolean(m && hasOrganic(m, paletteMap));
-      const t = [plot && 'plot', organic && 'organic'].filter(Boolean).join(' · ');
+      const curve = Boolean(cur?.curve > 0) || Boolean(m && hasSpline(m, paletteMap));
+      const t = [plot && 'plot', organic && 'organic', curve && 'curve'].filter(Boolean).join(' · ');
       if (t === modeSeen) return;
       modeSeen = t;
-      matModeNow = { plot, organic };
+      matModeNow = { plot, organic, curve };
       matModeEl.hidden = !t;
       matModeEl.querySelector('b').textContent = t || '–';
       hudModes(); // (with the HUD: chips in its row of states, beside Q and 0)
@@ -10391,12 +10542,12 @@
       const once = (a, b) => a !== b && !pair.has(edgeKey(a, b)) && pair.add(edgeKey(a, b));
       const wire = (editing.wire ?? []).map(([a, b]) => [same[a], same[b]]).filter(([a, b]) => once(a, b));
       pair.clear();
-      const edges = (orig.edges ?? []).map((e) => ({ ...e, v: e.v.map((v) => same[v]) })).filter((e) => once(...e.v));
+      const edges = (orig.edges ?? []).map((e) => ({ ...e, v: e.v.map((v) => same[v]), ...(e.c ? { c: e.c.map((v) => same[v]) } : {}) })).filter((e) => once(...e.v));
       const dot = new Map();
       for (const d of orig.points ?? []) dot.set(same[d.v], { ...d, v: same[d.v] }); // (the kept point's own material wins: it comes last if it had one)
       if (orig.points?.some((d) => d.v === keep)) dot.set(keep, orig.points.find((d) => d.v === keep));
       // the points nothing uses any more go
-      const used = new Set([...faces.flatMap((f) => f.v), ...wire.flat(), ...edges.flatMap((e) => e.v), ...dot.keys(), keep]);
+      const used = new Set([...faces.flatMap((f) => f.v), ...wire.flat(), ...edges.flatMap((e) => [...e.v, ...(e.c ?? [])]), ...dot.keys(), keep]);
       const map = [];
       const positions = [];
       P.forEach((q, i) => (used.has(i) ? (map.push(positions.length), positions.push(i === keep ? to : q)) : map.push(-1)));
@@ -10405,7 +10556,7 @@
         ...rest,
         positions,
         faces: faces.map((f) => ({ ...f, v: f.v.map((v) => map[v]) })),
-        ...(edges.length ? { edges: edges.map((e) => ({ ...e, v: e.v.map((v) => map[v]) })) } : {}),
+        ...(edges.length ? { edges: edges.map((e) => ({ ...e, v: e.v.map((v) => map[v]), ...(e.c ? { c: e.c.map((v) => map[v]) } : {}) })) } : {}),
         ...(dot.size ? { points: [...dot.values()].map((d) => ({ ...d, v: map[d.v] })) } : {}),
       };
       const gone = orig.faces.length - faces.length;
@@ -10414,6 +10565,29 @@
       commit(mesh, wire.map(([a, b]) => [map[a], map[b]]));
       noteEdit(`merged ${group.size} points ${snap >= 0 ? 'onto the one under the cursor' : 'into their middle'}${gone ? ` · ${gone} face${gone === 1 ? '' : 's'} folded away` : ''}`);
       showBar();
+      redraw();
+    };
+    // ` or í in Q: the picked lines (or the outline of the picked faces, the lines between the picked points) sharp on a curved
+    // surface, or smooth again if they all were (src/spline.js: edges[].crease)
+    const toggleCrease = () => {
+      const m = editing.mesh;
+      const k2 = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
+      let items = [];
+      if (sel.kind === 'edge') items = sel.items;
+      else if (sel.kind === 'vertex') {
+        const on = new Set(sel.items);
+        items = faceEdges(m).filter(([a, b]) => on.has(a) && on.has(b));
+      } else if (sel.kind === 'face') {
+        const keys = new Set(sel.items.map((k) => k.join()));
+        const n = new Map();
+        for (const f of m.faces) if (keys.has(faceKey(f).join())) f.v.forEach((a, i) => { const b = f.v[(i + 1) % f.v.length]; const kk = k2(a, b); n.set(kk, (n.get(kk) ?? 0) + 1); });
+        items = [...n].filter(([, c]) => c === 1).map(([kk]) => kk.split(',').map(Number));
+      }
+      if (!items.length) return void noteEdit('pick lines (2), faces (3) or points (1) first: ` or í makes them sharp');
+      const had = new Set((m.edges ?? []).filter(isCrease).map((e) => k2(...e.v)));
+      const on = !items.every(([a, b]) => had.has(k2(a, b)));
+      commit(setCrease(m, items, on), editing.wire ?? []);
+      noteEdit(`${items.length} line${items.length === 1 ? '' : 's'}: ${on ? 'sharp' : 'smooth again'}`);
       redraw();
     };
     const deleteSelection = () => {
@@ -10438,7 +10612,11 @@
       const map = [];
       const positions = [];
       orig.positions.forEach((q, i) => (gone.has(i) ? map.push(-1) : (map.push(positions.length), positions.push(q))));
-      const mesh = { ...orig, positions, faces: faces.map((f) => ({ ...f, v: f.v.map((v) => map[v]) })) };
+      const ok = (i) => map[i] >= 0;
+      const edges = (orig.edges ?? []).filter((e) => e.v.every(ok)).map((e) => ({ ...e, v: e.v.map((v) => map[v]), ...(e.c ? (e.c.every(ok) ? { c: e.c.map((v) => map[v]) } : { c: undefined }) : {}) })).map(({ c, ...e }) => (c ? { ...e, c } : e)).filter((e) => e.c || e.mat !== undefined || isCrease(e));
+      const points = (orig.points ?? []).filter((d) => ok(d.v)).map((d) => ({ ...d, v: map[d.v] }));
+      const { edges: _e, points: _p, ...base } = orig;
+      const mesh = { ...base, positions, faces: faces.map((f) => ({ ...f, v: f.v.map((v) => map[v]) })), ...(edges.length ? { edges } : {}), ...(points.length ? { points } : {}) };
       const wires = wire.map(([a, b]) => [map[a], map[b]]);
       const n = orig.faces.length - faces.length;
       sel = emptySel();
@@ -11535,6 +11713,9 @@
       } else if (e.key === 'q' || e.key === 'Q') {
         e.preventDefault();
         if (!e.repeat) editing ? qqSphere() || leaveEdit() : enterEdit();
+      } else if (editing && (e.key === '`' || e.key === 'í' || e.key === 'Í') && !xf) {
+        e.preventDefault();
+        if (!e.repeat) toggleCrease();
       } else if (editing && e.key === 'Enter') {
         e.preventDefault();
         if (ui.edit.mode === 'saw') applySaw();
@@ -11738,6 +11919,7 @@
       if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
       if (matModeNow.plot) m('plot', '#e9c46a', 'plot: the material (chosen, or under the cross) draws data');
       if (matModeNow.organic) m('organic', '#c98d6b', 'organic: rods and balls melted into one body (the edited object, the one under the cross, or the chosen material)');
+      if (matModeNow.curve) m('curve', '#8ecae6', 'curve: smooth surfaces, the mesh their cage (the edited object, the one under the cross, or the chosen material); in Q ` or í: sharp lines');
       if (ui.view.frozen) m(';', '#dee2e6', 'frozen');
       if (document.body.classList.contains('zen')) m('Z', '#f8f9fa', 'zen');
       const key = on.map((x) => `${x[0]}${x[1]}`).join(' ');
@@ -11842,6 +12024,7 @@
           ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
           <label class="mthick" title="wall thickness: 1 mm … 100 000 km, or typed (2cm, 0.5m, 50000km; 0: none)">wall <input type="range" data-thick min="0" max="1" step="0.001" value="${thickToSlider(m.thick ?? 0)}"><input type="text" data-thicktxt size="6" spellcheck="false" placeholder="0" value="${m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : ''}"></label>
           <label class="morg" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" data-org${m.organic ? ' checked' : ''}><input type="range" data-blend min="0" max="1" step="0.05" value="${blendOf(m)}"${m.organic ? '' : ' disabled'}></span><span class="blendv">${blendOf(m).toFixed(2)}</span></label>
+          <label class="morg" title="Curve: the faces of this material are a smooth surface and the mesh its cage (Q edits the cage, the surface follows); \` or í in Q: the picked lines sharp. The slider: how smooth">curve <span class="orgctl"><input type="checkbox" data-curve${m.curve > 0 ? ' checked' : ''}><input type="range" data-curvek min="0.05" max="1" step="0.05" value="${m.curve > 0 ? m.curve : curveWas(m)}"${m.curve > 0 ? '' : ' disabled'}></span><span class="curvev">${(m.curve > 0 ? m.curve : curveWas(m)).toFixed(2)}</span></label>
           <label class="mproc">shader <select data-procsel>${['--', ...PROCEDURALS].map((k) => `<option value="${k}"${(m.procedural?.kind ?? '--') === k ? ' selected' : ''}>${k}</option>`).join('')}</select><span></span></label>
           ${m.procedural ? [['seed', 0, 99, 1], VOLUME_PROCEDURALS.includes(m.procedural.kind) ? ['scale', 0.02, VOL_SCALE_MAX, 0.005] : ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(k === 'scale' ? 3 : 2)}</span></label>`; }).join('') : ''}`;
       }
@@ -11888,6 +12071,16 @@
       const m = materials[ui.paint.current];
       if (!m || !(el instanceof HTMLInputElement)) return;
       if (el.dataset.thicktxt !== undefined) return; // (a length typed: on change)
+      if (el.dataset.curve !== undefined || el.dataset.curvek !== undefined) {
+        if (el.dataset.curve !== undefined) {
+          setCurve(m, el.checked);
+          el.nextElementSibling.disabled = !el.checked;
+        } else {
+          el.closest('label').querySelector('.curvev').textContent = Number(el.value).toFixed(2);
+          setCurve(m, m.curve > 0, Number(el.value));
+        }
+        return matEditAfter(m);
+      }
       if (el.dataset.org !== undefined || el.dataset.blend !== undefined) {
         if (el.dataset.org !== undefined) {
           if (el.checked) m.organic = true;
@@ -15682,6 +15875,45 @@
           return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
         } },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
+        { names: ['curve'], hint: 'smooth surfaces (the mesh as their cage; the material panel\'s curve switch and slider): /curve 0…1 the chosen material\'s faces become one smooth skin (0: flat again), /curve res N how fine (segments per cage edge); in Q ` or í makes the picked lines sharp; with lines (2) picked /curve gives them control points of a curve the surface follows, /curve off takes them away', choices: () => [
+          { label: 'on', value: 'on', cat: 'Q: the picked lines get control points' }, { label: 'off', value: 'off', cat: 'Q: the picked lines lose them' },
+          ...[0, 0.5, 1].map((k) => ({ label: String(k), value: String(k), cat: 'the chosen material' })), { label: 'res 8', value: 'res 8', cat: 'the chosen material' },
+        ], run: (a) => {
+          const arg = String(a ?? '').trim().toLowerCase();
+          const res = /^res\s+(\d+)$/.exec(arg);
+          const m = materials[ui.paint.current];
+          if (res || /^[\d.]+$/.test(arg)) {
+            if (!m) throw new Error('no material chosen');
+            if (res) m.curveRes = Math.max(2, Math.min(64, Number(res[1])));
+            else {
+              const k = Math.max(0, Math.min(1, Number(arg)));
+              if (k > 0) m.curve = k;
+              else delete m.curve;
+            }
+            saveMaterial(m);
+            syncPalette();
+            if (!paletteEl.hidden) showPalette();
+            return res ? `${m.name}: about ${m.curveRes} segments per cage edge` : m.curve ? `${m.name}: a smooth surface (${m.curve}); Q edits the cage` : `${m.name}: flat`;
+          }
+          if (!editing) throw new Error('/curve 0…1 (the material), or in Q with lines picked: /curve, /curve off');
+          if (sel.kind !== 'edge' || !sel.items.length) throw new Error('pick lines first (2), then /curve (or /curve off)');
+          if (arg === 'off') {
+            const { mesh, wire, map } = dropControls(editing.mesh, sel.items, editing.wire ?? []);
+            const items = sel.items.map(([x, y]) => [map[x], map[y]]).filter(([x, y]) => x >= 0 && y >= 0);
+            sel = { kind: 'edge', items };
+            commit(mesh, wire);
+            showBar();
+            redraw();
+            return `${items.length} line${items.length === 1 ? '' : 's'}: no control points`;
+          }
+          const { mesh, made } = addControls(editing.mesh, paletteMap, sel.items);
+          ui.edit.mode = 'vertex';
+          sel = { kind: 'vertex', items: made };
+          commit(mesh, editing.wire ?? []);
+          showBar();
+          redraw();
+          return `${made.length / 2} line${made.length === 2 ? '' : 's'}: control points picked (G moves them); out of Q the faces curve`;
+        } },
         { names: ['plot'], hint: 'a plot as a material: a new one with sample data (JSON / CSV: edit it in the panel), on the face under the cross (2D) or the whole object (3D); off: the current material is plain again', choices: () => [...PLOT_TYPES.map((t) => ({ label: t, value: t, cat: PLOT_TYPES_3D.includes(t) ? '3D: inside the box' : '2D: on a face' })), { label: 'off', value: 'off', cat: 'the current material' }], run: (a) => {
           const type = String(a ?? '').trim().toLowerCase();
           if (type === 'off') {
@@ -15911,7 +16143,8 @@
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
         paintWhole: (name, obj = 0) => ((ui.paint.current = materials.findIndex((m) => m.name === name)), paintFaces(owners[obj].obj, null), { edges: owners[obj].obj.mesh.edges?.length ?? 0, points: owners[obj].obj.mesh.points?.length ?? 0, faceMats: [...new Set(owners[obj].obj.mesh.faces.map((f) => f.mat))] }), // (the tests: paint a whole object)
         matMode: () => (matModeEl.hidden ? '' : matModeEl.querySelector('b').textContent),
-        thick: () => ({ sceneFaces: scene.faces.length, pickFaces: pickTarget().mesh.faces.length, organic: organicWorker ? 'worker' : organicWorker === null ? 'here' : 'none', pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
+        material: (name, choose = false) => { const i = materials.findIndex((m) => m.name === name); if (choose && i >= 0) ((ui.paint.current = i), syncPalette()); return i >= 0 ? { ...materials[i] } : null; }, // (the tests)
+        thick: () => ({ sceneFaces: scene.faces.length, parts: sceneParts.map((p) => p.faces.length), owners: owners.map((w) => [w.obj.name, w.start, w.end]), pickFaces: pickTarget().mesh.faces.length, organic: organicWorker ? 'worker' : organicWorker === null ? 'here' : 'none', curve: derivedWorker ? 'worker' : derivedWorker === null ? 'here' : 'none', curveBusy: derivedSent.size + derivedWant.size, pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
@@ -15980,7 +16213,7 @@
         if (!pm?.name) continue;
         let m = materials.find((x) => x.name === pm.name);
         if (!m) ((m = { ...pm }), materials.push(m), (palChanged = true));
-        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable', 'plot']) {
+        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable', 'plot', 'curve', 'curveRes']) {
           if (pm[k] === undefined ? k !== 'color' && m[k] !== undefined : m[k] !== pm[k]) {
             if (pm[k] === undefined) delete m[k];
             else m[k] = pm[k];

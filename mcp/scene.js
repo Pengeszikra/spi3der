@@ -10,6 +10,7 @@ import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertic
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
 import { vvFill, sphereOf, meshRaycast } from '../src/vv/vv.mjs';
 import { PLOT_TYPES } from '../src/plot.js';
+import { setCrease, addControls, dropControls, isCrease } from '../src/spline.js';
 import { unpackScene } from '../src/scene-pack.js';
 import { thickMesh, bakeThick, setElementMats, edgeKey, NONE, parseLength, lengthText, THICK_MAX } from '../src/thick.js';
 import { groupPath, groupJoin, groupLeaf, inGroup, unitKey, validGroupName, groupNames, groupPathOf, groupInto, groupWithout, groupRenamed, groupTree } from '../src/groups.js';
@@ -43,7 +44,8 @@ const materialOf = (m) => {
   const p = m.procedural;
   const proc = p && PROCEDURALS.includes(p.kind) ? { procedural: { kind: p.kind, seed: Math.round(n(p.seed, 0, 16777215, 1)), scale: n(p.scale, 1e-4, 1e6, 0.25), amount: n(p.amount, 0, 1, 0.5), ...(p.edge !== undefined ? { edge: n(p.edge, 0, 1e6, 0.05) } : {}) } } : {};
   const thick = typeof m.thick === 'number' && Number.isFinite(m.thick) && m.thick > 0 ? { thick: Math.min(m.thick, THICK_MAX), ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}) } : {};
-  const organic = { ...(m.plot && typeof m.plot === 'object' && !Array.isArray(m.plot) ? { plot: m.plot } : {}), ...(m.pickable === false ? { pickable: false } : {}), ...(m.organic === true ? { organic: true } : {}), ...(typeof m.blend === 'number' && Number.isFinite(m.blend) ? { blend: Math.max(0, Math.min(1, m.blend)) } : {}) };
+  const curve = { ...(typeof m.curve === 'number' && m.curve > 0 ? { curve: Math.min(1, m.curve) } : {}), ...(typeof m.curveRes === 'number' && Number.isFinite(m.curveRes) ? { curveRes: Math.max(2, Math.min(64, Math.round(m.curveRes))) } : {}) };
+  const organic = { ...curve, ...(m.plot && typeof m.plot === 'object' && !Array.isArray(m.plot) ? { plot: m.plot } : {}), ...(m.pickable === false ? { pickable: false } : {}), ...(m.organic === true ? { organic: true } : {}), ...(typeof m.blend === 'number' && Number.isFinite(m.blend) ? { blend: Math.max(0, Math.min(1, m.blend)) } : {}) };
   return { name: m.name, color: color(m.color), metal: n(m.metal, 0, 1, 0), rough: n(m.rough, 0, 1, 0.7), alpha: n(m.alpha, 0, 1, 1), emit: n(m.emit, 0, 5, 0), ...(typeof m.soft === 'number' ? { soft: n(m.soft, 0, 1, 0) } : {}), ...proc, ...thick, ...organic };
 };
 // a thickness: metres as a number, or a length text ("2cm", "0.5 m", "50000km"); 0: none
@@ -507,7 +509,7 @@ export const createScene = () => {
           name: nameSchema,
           positions: { type: 'array', items: vec3Schema },
           faces: { type: 'array', items: { type: 'object', properties: { v: { type: 'array', items: { type: 'integer' }, minItems: 3 }, mat: matSchema, color: colorSchema }, required: ['v'] } },
-          edges: { type: 'array', description: 'lines with a material (a rod when it has a thickness)', items: { type: 'object', properties: { v: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 }, mat: matSchema }, required: ['v', 'mat'] } },
+          edges: { type: 'array', description: 'lines with a material (a rod when it has a thickness), and / or curved-surface edges: crease true keeps a sharp line in a smooth (curve) surface; c [i, j] two control points (points of the mesh that no face uses; i by v[0], j by v[1]): the surface goes through that cubic Bézier', items: { type: 'object', properties: { v: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 }, mat: matSchema, crease: { type: 'boolean' }, c: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 } }, required: ['v'] } },
           points: { type: 'array', description: 'points with a material (a ball when it has a thickness)', items: { type: 'object', properties: { v: { type: 'integer' }, mat: matSchema }, required: ['v', 'mat'] } },
           mat: { ...matSchema, description: 'Default material for faces without a mat or a color of their own.' },
           color: { ...colorSchema, description: 'Default color for faces without one.' },
@@ -527,8 +529,12 @@ export const createScene = () => {
           if (!Array.isArray(e?.v) || e.v.length !== 2) fail(`edges[${i}].v: two vertex indices`);
           const [p, q] = e.v.map((k) => idx(k, `edges[${i}].v`));
           if (p === q) fail(`edges[${i}]: the two ends are the same point`);
-          const m = matNamed(e.mat, `edges[${i}].mat`);
-          if (m.name !== NONE) ends.set(edgeKey(p, q), { v: [p, q], mat: m.name });
+          // c: [i, j] the edge's control points (points of the mesh no face uses; i by v[0], j by v[1]): a curved edge
+          const c = e.c === undefined ? null : Array.isArray(e.c) && e.c.length === 2 ? e.c.map((k) => idx(k, `edges[${i}].c`)) : fail(`edges[${i}].c: two point indices [i, j], the control points by v[0] and v[1]`);
+          if (e.crease !== undefined && typeof e.crease !== 'boolean') fail(`edges[${i}].crease: true or false`);
+          const crease = e.crease === true;
+          const m = e.mat === undefined && (c || crease) ? null : matNamed(e.mat, `edges[${i}].mat`);
+          if (c || crease || m.name !== NONE) ends.set(edgeKey(p, q), { v: [p, q], ...(m && m.name !== NONE ? { mat: m.name } : {}), ...(c ? { c } : {}), ...(crease ? { crease: true } : {}) });
         });
         (a.points ?? []).forEach((d, i) => {
           const m = matNamed(d?.mat, `points[${i}].mat`);
@@ -1182,7 +1188,7 @@ export const createScene = () => {
             const l = Math.hypot(...n) || 1;
             return { i, v: f.v, ...(f.mat ? { mat: f.mat } : {}), color: f.color, center: rv(faceCenter(pts)), normal: rv(n.map((c) => c / l)) };
           }),
-          ...(mesh.edges?.length ? { edges: mesh.edges.map((e) => ({ v: e.v, mat: e.mat })) } : {}),
+          ...(mesh.edges?.length ? { edges: mesh.edges.map((e) => ({ v: e.v, ...(e.mat !== undefined ? { mat: e.mat } : {}), ...(isCrease(e) ? { crease: true } : {}), ...(e.c ? { c: e.c } : {}) })) } : {}),
           ...(mesh.points?.length ? { points: mesh.points.map((p) => ({ v: p.v, mat: p.mat })) } : {}),
         };
       },
@@ -1279,8 +1285,8 @@ export const createScene = () => {
     },
     {
       name: 'material',
-      description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light), procedural ({ kind: rust | marble | wood | granite | patina | worn | cloud | foliage, seed, scale: the features' size in model units, amount 0-1, edge: for rust and worn the width of the band along the model's edges in model units (worn: chipped paint on convex edges, grime in creases); cloud and foliage fill the object's volume instead of painting its surface: give it a box or a sphere where the cloud or the tree crown should be }: a surface computed per pixel by the GPU views, the colour, metal and rough above are its base; null removes it). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. thickness: the material's wall thickness (metres, or "2cm", "0.5m", "50000km"; 0: none): every face made of it becomes a solid wall (on a closed mesh inward, on an open sheet centred), an edge made of it a rod with flat free ends and balls at the joints, a point made of it a ball of that diameter, all computed from the thin model, which stays editable (bake_thickness makes it plain geometry). organic: true melts this material's rods and balls (the edges and points made of it) into one smooth body (a distance grid joined with a smooth minimum; blend 0…1, default 0.5: how far they flow into each other): a few points and edges become a creature, a tree, a blob of clay; the thin skeleton stays the one you edit. On a face an organic material is an ordinary wall, so give organic materials to edges and points (add_mesh edges / points, or thicken with edges / points). The material "${NONE}" means no material: faces made of it are not there (a frame of rods, a construction face). Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor (or thicken).`,
-      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, thickness: { type: ['number', 'string'], description: 'wall thickness: metres (0.02) or "2cm", "0.5m", "50000km"; 0 removes it' }, organic: { type: 'boolean', description: 'the rods and balls (edges and points) of this material melt into one smooth body (needs a thickness; on faces: an ordinary wall)' }, blend: { type: 'number', description: 'organic: how far the pieces blend into each other, 0…1 (default 0.5)' }, pickable: { type: 'boolean', description: 'false: the pointer sees through the faces of this material in the viewer (O); true: felt again' }, plot: { type: ['object', 'null'], description: `a plot drawn by this material (null: none): { type: ${PLOT_TYPES.join(' | ')}, data: [[x, y(, z)], …] | [{ x, y, z }] | { x: [], y: [], z: [] }, or csv: "x,y\\n1,2\\n…" (header row), or grid: [[z…], …] (surface, bars3d: rows along y), series: [{ name, type, data | csv | grid, color }], x | y | z: { type: linear | log | category, range: [min, max], label, field }, title, color, ink, width, size, colormap: viridis | none }. 2D types draw on each face of the material (a wall, a board: the face is the paper); 3D types draw inside the box those faces make (the faces are not drawn): data x along X, y along Z, z up.` }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' }, procedural: { type: ['object', 'null'], properties: { kind: { type: 'string', enum: [...PROCEDURALS] }, seed: { type: 'number' }, scale: { type: 'number' }, amount: { type: 'number' }, edge: { type: 'number' } }, required: ['kind'] } }, required: ['name'] },
+      description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light), procedural ({ kind: rust | marble | wood | granite | patina | worn | cloud | foliage, seed, scale: the features' size in model units, amount 0-1, edge: for rust and worn the width of the band along the model's edges in model units (worn: chipped paint on convex edges, grime in creases); cloud and foliage fill the object's volume instead of painting its surface: give it a box or a sphere where the cloud or the tree crown should be }: a surface computed per pixel by the GPU views, the colour, metal and rough above are its base; null removes it). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. thickness: the material's wall thickness (metres, or "2cm", "0.5m", "50000km"; 0: none): every face made of it becomes a solid wall (on a closed mesh inward, on an open sheet centred), an edge made of it a rod with flat free ends and balls at the joints, a point made of it a ball of that diameter, all computed from the thin model, which stays editable (bake_thickness makes it plain geometry). organic: true melts this material's rods and balls (the edges and points made of it) into one smooth body (a distance grid joined with a smooth minimum; blend 0…1, default 0.5: how far they flow into each other): a few points and edges become a creature, a tree, a blob of clay; the thin skeleton stays the one you edit. On a face an organic material is an ordinary wall, so give organic materials to edges and points (add_mesh edges / points, or thicken with edges / points). curve 0…1: the faces made of it become one smooth surface with the mesh as its cage (Catmull-Clark subdivision blended by the strength: 1 fully smooth, a cube becomes a rounded ball inside it; curveRes 2…64, default 8: about that many segments per cage edge): model a coarse cage of quads (a box, extrude_face, move_vertices) and let it round off: a car body, a vase, a sofa cushion, a head, a hull. Neighbouring faces of it melt without a ridge; where they meet a face of another material the line stays put. Sharp lines inside it: the crease step; an exact curve along an edge: curve_edges. Give it soft 0.5 or more for smooth shading in the views. bake_thickness makes the surface plain geometry. The material "${NONE}" means no material: faces made of it are not there (a frame of rods, a construction face). Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor (or thicken).`,
+      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, thickness: { type: ['number', 'string'], description: 'wall thickness: metres (0.02) or "2cm", "0.5m", "50000km"; 0 removes it' }, organic: { type: 'boolean', description: 'the rods and balls (edges and points) of this material melt into one smooth body (needs a thickness; on faces: an ordinary wall)' }, blend: { type: 'number', description: 'organic: how far the pieces blend into each other, 0…1 (default 0.5)' }, pickable: { type: 'boolean', description: 'false: the pointer sees through the faces of this material in the viewer (O); true: felt again' }, curve: { type: 'number', description: '0…1: the faces of this material become one smooth surface with the mesh as its cage (Catmull-Clark subdivision; 0: flat, 1: fully smooth; sharp lines: crease, or add_mesh edges crease; exact curves: curve_edges, or add_mesh edges c). Give it soft 0.5 or more for smooth shading' }, curveRes: { type: 'integer', description: 'smooth surface: about this many segments per cage edge (2…64, default 8: 3 subdivision steps)' }, plot: { type: ['object', 'null'], description: `a plot drawn by this material (null: none): { type: ${PLOT_TYPES.join(' | ')}, data: [[x, y(, z)], …] | [{ x, y, z }] | { x: [], y: [], z: [] }, or csv: "x,y\\n1,2\\n…" (header row), or grid: [[z…], …] (surface, bars3d: rows along y), series: [{ name, type, data | csv | grid, color }], x | y | z: { type: linear | log | category, range: [min, max], label, field }, title, color, ink, width, size, colormap: viridis | none }. 2D types draw on each face of the material (a wall, a board: the face is the paper); 3D types draw inside the box those faces make (the faces are not drawn): data x along X, y along Z, z up.` }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' }, procedural: { type: ['object', 'null'], properties: { kind: { type: 'string', enum: [...PROCEDURALS] }, seed: { type: 'number' }, scale: { type: 'number' }, amount: { type: 'number' }, edge: { type: 'number' } }, required: ['kind'] } }, required: ['name'] },
       run: (a) => {
         name(a.name);
         if (a.name === NONE && Object.keys(a).length > 1) fail(`"${NONE}" (no material) cannot be changed`);
@@ -1295,7 +1301,9 @@ export const createScene = () => {
           if (!PLOT_TYPES.includes(a.plot.type) && !(Array.isArray(a.plot.series) && a.plot.series.length)) fail(`plot.type: one of ${PLOT_TYPES.join(', ')}`);
           if (JSON.stringify(a.plot).length > 2_000_000) fail('plot: at most 2 MB of data');
         }
-        const orgSet = a.organic !== undefined || a.blend !== undefined || a.pickable !== undefined || a.plot !== undefined;
+        if (a.curve !== undefined) number(a.curve, 'curve', { min: 0, max: 1 });
+        if (a.curveRes !== undefined) number(a.curveRes, 'curveRes', { min: 2, max: 64 });
+        const orgSet = a.organic !== undefined || a.blend !== undefined || a.pickable !== undefined || a.plot !== undefined || a.curve !== undefined || a.curveRes !== undefined;
         if (!keys.length && a.like === undefined && thick === undefined && !orgSet) return { ...matNamed(a.name, 'name'), faces: faces() };
         if (a.color !== undefined) color(a.color);
         for (const k of keys.filter((k) => k !== 'color' && k !== 'procedural')) number(a[k], k, { min: 0, max: k === 'emit' ? 5 : 1 });
@@ -1307,6 +1315,9 @@ export const createScene = () => {
         else if (a.organic === false) delete m.organic;
         if (a.blend !== undefined) m.blend = a.blend;
         if (a.pickable === false) m.pickable = false;
+        if (a.curve === 0) delete m.curve;
+        else if (a.curve !== undefined) m.curve = a.curve;
+        if (a.curveRes !== undefined) m.curveRes = Math.round(a.curveRes);
         if (a.plot === null) delete m.plot;
         else if (a.plot !== undefined) m.plot = a.plot;
         else if (a.pickable === true) delete m.pickable;
@@ -1372,8 +1383,46 @@ export const createScene = () => {
       },
     },
     {
+      name: 'crease',
+      description: 'Smooth (curve) surfaces: make edges of an object sharp, as the viewer\'s ` / í key in Q. A material with curve > 0 makes its faces one smooth skin with the mesh as its cage (Catmull-Clark); a crease edge keeps a sharp line in it (a lid\'s rim, a seam, the edge of a blade, a flat top inside a rounded body). edges [[i, j]...] (get_mesh: points and faces; the faces\' edges), on: true (default) sharp, false smooth again. The cage stays the editable model.',
+      inputSchema: { type: 'object', properties: { name: nameSchema, edges: { type: 'array', items: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 }, description: 'edges as [i, j] point pairs' }, on: { type: 'boolean', description: 'true (default): sharp; false: smooth again' } }, required: ['name', 'edges'] },
+      run: (a) => {
+        const mesh = need(a.name);
+        const n = mesh.positions.length;
+        if (!Array.isArray(a.edges) || !a.edges.length) fail('edges: a list of [i, j] point pairs');
+        if (a.on !== undefined && typeof a.on !== 'boolean') fail('on: true or false');
+        const es = a.edges.map((e, i) => (Array.isArray(e) && e.length === 2 && e.every((k) => Number.isInteger(k) && k >= 0 && k < n) && e[0] !== e[1] ? e : fail(`edges[${i}]: two different point indices below ${n}`)));
+        const next = setCrease(mesh, es, a.on !== false);
+        objects.set(a.name, next);
+        instances.delete(a.name);
+        return { ...summary(a.name, next), creases: (next.edges ?? []).filter(isCrease).length };
+      },
+    },
+    {
+      name: 'curve_edges',
+      description: 'Smooth (curve) surfaces: give edges of an object two control points each (a cubic Bézier the surface is pinned to), as the viewer\'s /curve in Q: an arch\'s top, a lip, a fender line. The new control points are ordinary points of the mesh no face uses, on the straight edge at its thirds; move them with move_vertices (their indices come back: control[k] = [i, j] for edges[k], i by its first point). off: true takes the control points away (the points too). The faces beside such an edge are curved even if their material does not curve.',
+      inputSchema: { type: 'object', properties: { name: nameSchema, edges: { type: 'array', items: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 }, description: 'edges as [i, j] point pairs' }, off: { type: 'boolean', description: 'true: take their control points away' } }, required: ['name', 'edges'] },
+      run: (a) => {
+        const mesh = need(a.name);
+        const n = mesh.positions.length;
+        if (!Array.isArray(a.edges) || !a.edges.length) fail('edges: a list of [i, j] point pairs');
+        const es = a.edges.map((e, i) => (Array.isArray(e) && e.length === 2 && e.every((k) => Number.isInteger(k) && k >= 0 && k < n) && e[0] !== e[1] ? e : fail(`edges[${i}]: two different point indices below ${n}`)));
+        if (a.off === true) {
+          const { mesh: next } = dropControls(mesh, es);
+          objects.set(a.name, next);
+          instances.delete(a.name);
+          return { ...summary(a.name, next), note: 'the points were renumbered: get_mesh before using indices again' };
+        }
+        const { mesh: next, made } = addControls(mesh, paletteMap(), es);
+        objects.set(a.name, next);
+        instances.delete(a.name);
+        const control = es.map((_, k) => [made[2 * k], made[2 * k + 1]]);
+        return { ...summary(a.name, next), control, positions: control.map((c) => c.map((i) => next.positions[i])) };
+      },
+    },
+    {
       name: 'bake_thickness',
-      description: 'Make an object\'s thickness plain geometry, as the viewer\'s bake button: the walls, rods and balls its materials give become its faces (in the thin copies of those materials), the edge and point materials and the "∅" faces go. Afterwards the thickness is no longer a parameter.',
+      description: 'Make an object\'s thickness (and its smooth curve surface) plain geometry, as the viewer\'s bake button: the walls, rods and balls its materials give become its faces (in the thin copies of those materials), the edge and point materials and the "∅" faces go. Afterwards the thickness is no longer a parameter.',
       inputSchema: { type: 'object', properties: { name: nameSchema }, required: ['name'] },
       run: (a) => {
         const mesh = need(a.name);
