@@ -13,7 +13,8 @@
       ".github/",
       "APP.md",
       "scripts/from-spider.mjs",
-      "scripts/bootstrap-from-five-percent.mjs"
+      "scripts/bootstrap-from-five-percent.mjs",
+      "plugins/spi3der/skills/spi3der/SKILL.md"
     ],
     "share": [
       "src/spider-build/spider-build-v2.mjs",
