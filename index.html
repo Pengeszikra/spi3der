@@ -218,7 +218,6 @@
     #charControls .matpick { display: flex; gap: 6px; align-items: center; min-width: 0; }
     #charControls .matpick i { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #0008; }
     #charControls .matpick select { flex: 1; min-width: 0; }
-    #palette.side { top: 0; max-height: none; width: min(88vw, 320px); border-width: 0 0 0 1.5px; border-radius: 0; background: color-mix(in srgb, #0b0b0a 95%, transparent); }
     .side .sidehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .side .sidehead b { font: 600 13px/1 var(--font-display); letter-spacing: 0.14em; color: var(--cream); text-transform: uppercase; }
     .side .sidehead button { padding: 6px 10px; border-radius: 8px; }
@@ -255,22 +254,6 @@
     /* pop-ups are modals: one at a time, over a scrim; a tap on the scrim (or Esc) closes it */
     #scrim { position: fixed; inset: 0; z-index: 8; background: rgba(0, 0, 0, 0.62); }
     #scrim[hidden] { display: none; }
-    #storePane { position: fixed; left: 0; top: 0; height: 100%; width: var(--splitW, 33.333vw); border: 0; border-right: 2px solid #34382f; background: #0c0d0b; z-index: 2; }
-    #storePane[hidden] { display: none; }
-    body.split { --splitW: 33.333vw; }
-    body.split.focusStore #storePane { outline: 2px solid #2fb8c0; outline-offset: -2px; }
-    body.split:not(.focusStore) #stage::before { content: ''; position: absolute; inset: 0; border: 2px solid #2fb8c0; pointer-events: none; z-index: 5; }
-    body.split:not(.pwa) header.bar { left: calc(var(--splitW) + 14px); }
-    body.split:not(.nope) #stage, body.split.pwa #stage { left: var(--splitW); }
-    body.split:not(.pwa) footer.console { left: var(--splitW); }
-    body.split:not(.pwa) footer.console .read, body.split #editbar { left: calc(50% + var(--splitW) / 2); }
-    body.split #hud { left: calc(var(--splitW) + 10px); }
-    @media (max-width: 640px) {
-      body.split { --splitW: 0px; --splitH: 38vh; }
-      #storePane { width: 100%; height: var(--splitH, 38vh); border-right: 0; border-bottom: 2px solid #34382f; }
-      body.split:not(.nope) #stage, body.split.pwa #stage { top: var(--splitH); left: 0; }
-      body.split #hud { top: calc(var(--splitH) + 8px); left: 8px; }
-      body.split.pwa #enterBtn { top: calc(var(--splitH) + 8px); }
     }
     body.dropping, body.dropping #stage { cursor: copy; }
     body.embed { padding: 0; gap: 0; }
@@ -281,6 +264,7 @@
     #boolq { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 6; max-width: min(92vw, 520px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
     #boolq[hidden] { display: none; }
     #editbar { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 6; max-width: min(94vw, 760px); padding: 0; background: none; border: 0; font: 500 12px/1.4 var(--font-mono); color: #e6e6e6; text-align: center; pointer-events: none; }
+    body.hud #matMode { display: none; }
     #editbar { width: max-content; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
     #editbar, #editbar b { color: #fff; }
     #editbar .modes { display: inline-flex; gap: 4px; margin-left: 10px; vertical-align: middle; }
@@ -297,6 +281,16 @@
     #palette .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
     #palette .sw { aspect-ratio: 1; padding: 0; border-radius: 3px; border: 1px solid var(--line); }
     #palette .sw.on { outline: 2px solid var(--cursor); outline-offset: 1px; }
+    #palette .sw.add { background: none; color: var(--fg); font-size: 18px; line-height: 1; display: grid; place-items: center; border-style: dashed; }
+    [data-dragmat] { touch-action: none; }
+    /* a material dragged from the list (or from a tag in Q) onto a face, a point or a line */
+    #matGhost { position: fixed; z-index: 60; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 2px 8px #0008; pointer-events: none; }
+    /* Q, the tags button: a small square of each edge's and point's material beside it; drag it, or click: , for that one */
+    #matTags { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+    #matTags button { position: fixed; width: 13px; height: 13px; margin: 0; padding: 0; min-width: 0; border-radius: 2px; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #0007; pointer-events: auto; cursor: grab; transform: translate(5px, -18px); }
+    #matTags button.none { background: repeating-linear-gradient(45deg, #9aa3ad 0 3px, transparent 3px 6px) !important; }
+    #editbar #matTagsBtn { margin-left: 8px; padding: 1px 7px; border-radius: 9px; }
+    #editbar #matTagsBtn.on, #gameHud [data-mattags].on { background: #fff; color: #111; }
     #palette label { display: grid; grid-template-columns: 52px 1fr 30px; gap: 6px; align-items: center; }
     #palette input[type=range] { width: 100%; margin: 0; }
     #palette .row { display: flex; gap: 6px; align-items: center; }
@@ -577,7 +571,10 @@
     body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
     /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
     body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
-    body.hud footer.console > :not(.read) { display: none !important; }
+    body.hud footer.console > :not(.read):not(#uiSwitch) { display: none !important; }
+    /* the red mark at the bottom: a click switches between the HUD and the classic UI */
+    #uiSwitch { position: absolute; top: -7px; left: 14px; width: 104px; height: 18px; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; z-index: 8; }
+    #uiSwitch:hover, #uiSwitch:focus-visible { outline: 1px dashed #ff6b4a88; outline-offset: -3px; }
     body.hud footer.console .read { position: fixed !important; top: auto !important; bottom: max(2px, env(safe-area-inset-bottom, 0px)) !important; left: 50% !important; transform: translateX(-50%) !important; display: flex !important; flex-wrap: nowrap !important; gap: 2px 12px !important; max-width: calc(100vw - 12px); overflow: hidden; white-space: nowrap; margin: 0; pointer-events: none; color: var(--hudInk, #f2ead3); opacity: 0.85; }
     body.hud footer.console .read > span { border: 0 !important; padding: 0 !important; font-size: 9px !important; color: inherit; flex: 0 0 auto; }
     body.hud footer.console .read b { color: inherit; font-size: 10px; }
@@ -591,7 +588,28 @@
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
-    #gameHud { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); }
+    body { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); } /* (on the body: the material panel keeps clear of the right stick) */
+    /* the material panel with the HUD: down to just above the right stick (it scrolls inside), the HUD's swatch column hidden under it */
+    /* the material panel (P): one box, the same with and without the HUD; its top row (pipette, name, close) stays, the rest scrolls */
+    body #palette.side { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 56px); right: max(10px, env(safe-area-inset-right, 0px)); bottom: auto; left: auto; width: min(calc(100vw - 20px), 300px); max-height: calc(100dvh - max(10px, env(safe-area-inset-top, 0px)) - 56px - 60px); padding: 0; gap: 0; overflow: hidden; display: flex; flex-direction: column; border: 1.5px solid var(--outline); border-radius: 14px; background: color-mix(in srgb, #0b0b0a 95%, transparent); }
+    body.hud #palette.side { max-height: calc(100dvh - max(10px, env(safe-area-inset-top, 0px)) - 56px - max(14px, env(safe-area-inset-bottom, 0px)) - var(--strip) - var(--stickW) - 70px); }
+    #palette .palhead { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    #palette .palhead b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #palette .palhead button { flex: none; width: 32px; height: 32px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 8px; background: none; color: var(--fg); border: 1.5px solid var(--line); }
+    #palette .palhead button.on { background: var(--teal); color: #04181a; border-color: var(--teal); }
+    #palette .palbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 12px 12px; display: grid; align-content: start; gap: 8px; }
+    #palette .palbody > * { min-width: 0; }
+    #palette label { grid-template-columns: 50px minmax(0, 1fr) 36px !important; }
+    #palette label.thick { grid-template-columns: 50px minmax(0, 1fr) 62px !important; }
+    #palette label > span:last-child { overflow: hidden; text-align: right; white-space: nowrap; }
+    #palette label input[type=text], #palette label select { width: 100%; min-width: 0; box-sizing: border-box; }
+    #palette label.url { grid-template-columns: 50px minmax(0, 1fr) !important; }
+    #palette label.plot { grid-template-columns: minmax(0, 1fr) !important; gap: 4px; }
+    #palette label.plot[hidden] { display: none !important; }
+    #palette label.plot textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; background: #0003; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+    #palette:not(.url) label.url, #palette:not(.shader) label.shader { display: none !important; }
+    #palette .sw.nopick { outline: 1.5px dashed var(--muted); outline-offset: -5px; }
+    body.hud:has(#palette:not([hidden])) #gameHud :is(.swatches, .fold.side) { display: none; }
     #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 400px; height: 128px; }
     /* driving: the top of a see-through steering wheel above the round keys (it turns with the wheel), so the mode is plain to see */
     #gameHud .carwheel { display: none; position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 134px); width: 300px; height: 118px; transform: translateX(-50%); overflow: hidden; pointer-events: none; opacity: 0.5; }
@@ -608,18 +626,17 @@
     body.blading #gameHud .mid button.bladekey { background: color-mix(in srgb, currentColor 26%, transparent); font-size: 18px; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
-    #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
+    #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 4px; background: var(--c); }
     #gameHud .swatches button.on { background: var(--c); outline: 2px solid currentColor; outline-offset: 3px; }
     /* a short view: the swatches smaller and from the top, clear of the Shift+X over the right stick */
     @media (max-height: 820px) {
       #gameHud .swatches { top: 96px; transform: none; gap: 4px; }
       #gameHud .swatches button { width: 26px; height: 26px; }
       #gameHud .fold.side { top: 62px !important; height: 30px; }
-      #gameHud .matedit { top: 96px; transform: none; max-height: calc(100dvh - 120px); }
     }
     /* a very narrow frame (a Reddit post's mobile view is ~325 px): smaller round keys and sticks, so they still fit side by side */
     @media (max-width: 380px) {
-      body.hud #gameHud { --stickW: 74px; }
+      body.hud { --stickW: 74px; }
       body.hud #gameHud .mid { width: 158px !important; height: 128px !important; }
       body.hud #gameHud .mid button { width: 35px !important; height: 35px !important; font-size: 10px !important; }
       body.hud #gameHud .mid button[data-key='q'], body.hud #gameHud .mid button[data-key='Escape'], body.hud #gameHud .mid button.ggkey { left: 0 !important; }
@@ -634,8 +651,28 @@
     }
     #gameHud .swatches button.more, #gameHud .swatches button.pip { background: transparent; font-size: 12px; display: grid; place-items: center; }
     /* the gg gizmo (the HUD): drawn over the view in the HUD's ink with a dark rim; the handles catch the pointer, the rest lets it through */
+    #thickPop { position: fixed; z-index: 40; background: rgba(18, 20, 24, 0.94); color: #e8e4d8; border: 1px solid #ffd43b88; border-radius: 10px; padding: 6px 8px; font: 600 12px ui-monospace, Menlo, monospace; box-shadow: 0 4px 18px #0008; }
+    #thickPop .tp-head { color: #a9b0ba; font-weight: 500; margin-bottom: 4px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #thickPop .tp-row { display: flex; align-items: center; gap: 6px; }
+    #thickPop .tp-chip { width: 22px; height: 22px; border-radius: 50%; background: var(--c); border: 2px solid #fff8; cursor: pointer; padding: 0; }
+    #thickPop .tp-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #thickPop button.tp-val, #thickPop button.tp-bake, #thickPop form button { background: #2a2e35; color: #ffd43b; border: 1px solid #ffd43b66; border-radius: 6px; padding: 2px 8px; font: inherit; cursor: pointer; }
+    #thickPop .tp-form { margin-top: 6px; display: flex; gap: 6px; }
+    #thickPop .tp-form[hidden] { display: none; }
+    /* organic: the switch and the blend slider in one cell */
+    .orgctl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .orgctl input[type='range'] { flex: 1; min-width: 0; }
+    .orgctl input[type='checkbox'] { margin: 0; flex: none; }
+    .orgctl input:disabled { opacity: 0.35; }
+    #thickPop .tp-form input { background: #0e1013; color: #fff; border: 1px solid #ffd43b88; border-radius: 6px; padding: 2px 6px; font: inherit; }
     #ruler { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #ffd43b; }
     #ruler * { pointer-events: none; }
+    #plotLabels { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 4; pointer-events: none; overflow: visible; }
+    #plotLabels text { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #f2f2f2; stroke: #000c; stroke-width: 3px; paint-order: stroke; text-anchor: middle; dominant-baseline: middle; }
+    #plotLabels text.axis { font-size: 12px; font-style: italic; fill: #ffd43b; }
+    #plotLabels text.title { font-size: 14px; font-weight: 700; }
+    #plotLabels text.legend { text-anchor: end; }
+    #plotLabels text.error { fill: #ff6b6b; }
     #ruler .rl-band { fill: rgba(255, 212, 59, 0.16); stroke: rgba(255, 212, 59, 0.55); stroke-width: 1; }
     #ruler .rl-band.hot { fill: rgba(255, 212, 59, 0.3); }
     #ruler .rl-edge, #ruler .rl-tick, #ruler .rl-stub { fill: none; stroke: currentColor; stroke-width: 1.6; filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.9)); }
@@ -710,7 +747,7 @@
     /* a phone (or a narrow window: a Reddit post's own frame is ~625 px wide even on a desktop): smaller sticks, the round keys closer,
        still between them */
     @media (max-width: 780px) {
-      #gameHud { --stickW: clamp(84px, 24vw, 124px); }
+      body { --stickW: clamp(84px, 24vw, 124px); }
       #gameHud .stick.l { left: 8px; } #gameHud .stick.r { right: 8px; }
       #gameHud .mid { width: 176px; height: 150px; }
       #gameHud .mid button { width: 40px !important; height: 40px !important; font-size: 11px; }
@@ -728,26 +765,28 @@
     #gameHud.botclosed .stick, #gameHud.botclosed .mid { display: none; }
     #gameHud.botclosed .fold.bot { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + var(--strip)); }
     #gameHud .fold.side { right: max(8px, env(safe-area-inset-right, 0px)); top: max(64px, calc(50% - 262px)); width: 22px; height: 40px; }
-    #gameHud.swclosed .swatches, #gameHud.swclosed .matedit { display: none !important; }
+    #gameHud.swclosed .swatches { display: none !important; }
     /* the edit buttons (Q: the tool column, 1 2 3, X Y Z) fold away to the left: their switch sits after the modes, top left */
     #gameHud .fold.tools { display: none; position: static; width: 22px; height: 26px; border-radius: 7px; }
     #gameHud.editing .fold.tools { display: block; }
     #gameHud.toolsclosed .etools, #gameHud.toolsclosed .etop { display: none !important; }
     /* the HUD's own material setter (… on the swatches): the current material's colour and surface, beside the swatches */
-    #gameHud .matedit { position: absolute; right: calc(max(12px, env(safe-area-inset-right, 0px)) + 48px); top: 50%; transform: translateY(-55%); width: min(240px, calc(100vw - 80px)); max-height: 70vh; overflow-y: auto; pointer-events: auto; padding: 10px; border: 1.5px solid currentColor; border-radius: 12px; background: color-mix(in srgb, #000 45%, transparent); backdrop-filter: blur(6px); display: grid; gap: 6px; font-size: 11px; }
-    #gameHud .matedit[hidden] { display: none; }
-    #gameHud .matedit .mh { display: flex; gap: 6px; align-items: center; }
-    #gameHud .matedit .mh b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #gameHud .matedit .mh button { min-width: 0; width: 32px; height: 28px; padding: 0; }
-    #gameHud .matedit .mall { display: flex; flex-wrap: wrap; gap: 5px; max-height: 64px; overflow-y: auto; }
-    #gameHud .matedit .mall button { width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); border-width: 1px; }
-    #gameHud .matedit .mall button.on { outline: 2px solid currentColor; outline-offset: 2px; }
-    #gameHud .matedit label { display: grid; grid-template-columns: 4.2em 1fr 2.6em; gap: 6px; align-items: center; }
-    #gameHud .matedit input[type=range] { width: 100%; accent-color: currentColor; pointer-events: auto; touch-action: none; height: 22px; }
-    #gameHud .matedit .hue input { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); border-radius: 6px; height: 12px; -webkit-appearance: none; appearance: none; }
-    #gameHud .matedit select { pointer-events: auto; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; font: inherit; padding: 2px 4px; }
-    #gameHud .matedit select option { color: #111; }
-    #gameHud .matedit .chip { height: 22px; border-radius: 6px; border: 1px solid currentColor; background: var(--c); }
+    #thickPop .matedit { display: grid; gap: 6px; margin-top: 8px; width: min(250px, calc(100vw - 60px)); max-height: min(60dvh, 420px); overflow-y: auto; font-weight: 500; }
+    #thickPop .matedit[hidden] { display: none; }
+    #thickPop .matedit .mh { display: flex; gap: 6px; align-items: center; }
+    #thickPop .matedit .mh b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #thickPop .matedit .mh button { min-width: 0; width: 32px; height: 28px; padding: 0; }
+    #thickPop .matedit .mall { display: none; grid-template-columns: repeat(8, 1fr); gap: 4px; max-height: 120px; overflow-y: auto; }
+    #thickPop .matedit.choose .mall { display: grid; }
+    #thickPop .matedit .mh .mname { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; color: inherit; font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
+    #thickPop .matedit .mall button { width: 100%; aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 3px; background: var(--c); border: 1px solid #ffffff33; }
+    #thickPop .matedit .mall button.on { outline: 2px solid currentColor; outline-offset: 2px; }
+    #thickPop .matedit label { display: grid; grid-template-columns: 4.2em 1fr 2.6em; gap: 6px; align-items: center; }
+    #thickPop .matedit input[type=range] { width: 100%; accent-color: currentColor; pointer-events: auto; touch-action: none; height: 22px; }
+    #thickPop .matedit .hue input { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); border-radius: 6px; height: 12px; -webkit-appearance: none; appearance: none; }
+    #thickPop .matedit select { pointer-events: auto; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; font: inherit; padding: 2px 4px; }
+    #thickPop .matedit select option { color: #111; }
+    #thickPop .matedit .chip { height: 22px; border-radius: 6px; border: 1px solid currentColor; background: var(--c); }
     /* the HUD in the edit mode (Q), as Blender's touch layout: a tool column on the left (a tool is armed, then a drag on the view
        does it: the press starts it where the finger is, the lift confirms it), the select modes and axis locks along the top */
     #gameHud .etools, #gameHud .etop { display: none; position: absolute; gap: 6px; }
@@ -883,7 +922,6 @@
       body.pal:not(.pwa) header.bar { right: calc(var(--palR) + 14px); }
       body.pal:not(.pwa) footer.console { right: var(--palR); }
       body.pal:not(.pwa) footer.console .read, body.pal #editbar { left: calc(50% - var(--palR) / 2); }
-      body.split.pal:not(.pwa) footer.console .read, body.split.pal #editbar { left: calc(50% + (var(--splitW) - var(--palR)) / 2); }
     }
     #cmdToast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 40; max-width: min(640px, 92vw); padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 0.9em; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
     #cmdToast.busy { background: #24303a; color: #cfe6f0; }
@@ -919,6 +957,8 @@
     body.pale-sky #flight b, body.pale-sky #hud b { color: #15171a; }
     body.vivid-sky:not(.pwa) header.bar h1, body.vivid-sky #hud, body.vivid-sky #flight, body.vivid-sky #flight b, body.vivid-sky #hud b, body.vivid-sky #editbar { color: #fff; }
     body.vivid-sky:not(.pwa) header.bar h1 span, body.vivid-sky:not(.pwa) header.bar .build, body.vivid-sky #fps { color: #ffec9e; }
+    /* no shadowed buttons anywhere */
+    button, button:active, button.on, button.down, button.red, button.teal, button.slate, .kb button { box-shadow: none !important; }
 </style>
 </head>
 <body>
@@ -955,7 +995,7 @@
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <textarea id="textBox" rows="1" placeholder="text (Enter: make it, Shift+Enter: a new line, Esc: cancel)" maxlength="400" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden></textarea>
-  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · the arrows (or Shift+W A S D R F) fly · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
+  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><button id="matTagsBtn" type="button" title="the materials of the edges and points: a small square beside each (drag it elsewhere, or click: , for that one)" aria-pressed="false">■ mat</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · the arrows (or Shift+W A S D R F) fly · Shift+M: merge the picked points (onto the point under the cursor, else into their middle) · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
 
   <aside id="boolq" hidden aria-label="Boolean operation">
     <span id="boolText"></span>
@@ -1021,22 +1061,25 @@
     <p id="svgNote" class="note"></p>
   </aside>
   <aside id="palette" class="side" hidden aria-label="Material palette">
-    <div class="sidehead"><b>materials</b><button id="palClose" type="button" class="slate" aria-label="Close">✕</button></div>
-    <span id="palHint">ctrl+click (cmd on a Mac): paint a face · ctrl+double click: the whole object · i: pick the material under the cross</span>
+    <div class="palhead"><button id="pickMat" type="button" title="the pipette: the material of a face (I)" aria-label="pipette"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button><b id="current">–</b><button id="palClose" type="button" aria-label="Close" title="close (P)">✕</button></div>
+    <div class="palbody">
     <div class="grid" id="swatches"></div>
-    <b id="current">–</b>
     <label>metal <input type="range" id="p-metal" min="0" max="1" step="0.05" /><span id="v-metal"></span></label>
     <label>rough <input type="range" id="p-rough" min="0" max="1" step="0.05" /><span id="v-rough"></span></label>
     <label>alpha <input type="range" id="p-alpha" min="0" max="1" step="0.05" /><span id="v-alpha"></span></label>
     <label>emit <input type="range" id="p-emit" min="0" max="5" step="0.1" /><span id="v-emit"></span></label>
+    <label class="plot" title="A plot: the material draws its data (JSON or CSV) on its faces (2D: line, scatter, bar, area) or inside the box they make (3D: scatter3d, line3d, surface, bars3d). /plot TYPE makes one with sample data; edit the JSON here (it is read when you leave the field)">plot <textarea id="p-plot" rows="7" spellcheck="false" autocapitalize="off" aria-label="the plot (JSON)"></textarea></label>
     <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
-    <label title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
+    <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
+    <label class="org" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
+    <label class="shader" title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
     <div class="picker" id="picker">
       <div class="sv" id="pickSV" aria-label="Saturation and brightness"><i id="pickDot"></i></div>
       <input type="range" id="pickHue" min="0" max="359" step="1" aria-label="Hue" />
     </div>
-    <div class="row"><input type="text" id="custom" value="#c0392b" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Colour of the material (hex)" /><button id="addColor" type="button">+ new</button><button id="pickMat" type="button" title="Take the material of a surface (I: from under the cross; the button: then click a surface)">pick</button></div>
+    <div class="row"><input type="text" id="custom" value="#c0392b" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Colour of the material (hex)" /></div>
+    </div>
   </aside>
 
   <button id="zenOff" type="button" class="slate" aria-label="Leave zen mode (Z or Esc)" title="Leave zen (Z or Esc)">Z</button>
@@ -1061,12 +1104,14 @@
   </aside>
 
   <footer class="bar console">
+    <button id="uiSwitch" type="button" aria-label="Switch between the HUD and the classic interface" title="the HUD ↔ the classic interface"></button>
     <p class="read">
       <span>yaw <b id="yaw">–</b></span>
       <span>pitch <b id="pitch">–</b></span>
       <span>speed <b id="speed">0·0·0</b></span>
       <span>pick <b id="pick" title="who answers picking: js or the HEXAW kernel">js</b></span>
       <span>objects <b id="count">0</b></span>
+      <span id="matMode" hidden title="plot: the material (under the cross, or the chosen one) draws data · organic: the edited object, the one under the cross or the chosen material has an organic body">mode <b>–</b></span>
       <span>view <b id="mode">svg</b></span>
       <span>live <b id="live" title="MCP link">off</b></span>
       <span class="surface" id="surface">surface <b>–</b></span>
@@ -1083,7 +1128,6 @@
           <button id="paletteBtn" type="button" class="sw" title="The material palette: paint with Ctrl+click (P)"><i></i>palette</button>
         </span>
         <span class="row">
-          <button id="sceneBtn" type="button" class="sw" title="Open or close the store, a second 3D view beside the build (7)"><i></i><span>store</span></button>
           <button id="smooth" type="button" class="sw" title="Smooth shading: faces that meet at a shallow angle share their normals (N)"><i></i>smooth</button>
           <button id="studio" type="button" class="sw" title="Studio light: key, fill and rim light that follow the camera (/studio)"><i></i>studio</button>
           <button id="filmic" type="button" class="sw" title="Glow: emitting materials light their surroundings as local lights, without shadows (C)"><i></i>glow</button>
@@ -1269,6 +1313,9 @@
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
+    import { samplePlot, PLOT_TYPES, PLOT_TYPES_3D } from './src/plot.js';
+    import { packScene, unpackScene } from './src/scene-pack.js';
+    import { hasOrganic, organicMesh, joinMeshes, thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
     import { toHtml, codeCss } from './src/md/markdown.js';
@@ -1433,6 +1480,7 @@
     let rollStick = 0; // -1 .. 1: the HUD's right stick (or a game controller) sideways
     const ROLL_RATE = Math.PI / 3; // rad/s while a roll key is held
     let pointer = null; // last pointer position, client pixels
+    const frameHooks = {}; // things drawn over the stage each frame, defined further down (tags: the materials of edges and points)
     let hit = null; // the surface under the pointer in the last drawn frame
     // A far space object (a star, a black hole, a galaxy) is not aimed at by its surface but by how near its middle is to the pointer
     // on screen: { obj, point (its middle), normal (to the eye), face: -1, px (the aim circle's radius) }. Stars and black holes have a
@@ -1491,20 +1539,23 @@
     // without the galaxies' stand-ins; while editing (Q) only the edited object, everything else is numb until Q ends;
     // map: a face of it -> the face of the scene
     let pickCache = { scene: null, editing: null, mesh: null, map: null }; // (scene: null forces a new one: pickable changed)
+    // a material with pickable: false is not felt either (O): its faces are seen through, like those of an unpickable object;
+    // in Q only the edited object's own faces are (its organic body is shown but not felt)
     const pickTarget = () => {
       if (pickCache.scene === scene && pickCache.editing === editing) return pickCache;
       const out = (o) => (editing ? o.id !== editing.id : o.pickable === false || (scope.length > 0 && !inScope(o))) || isGalaxy(o.inst); // Q: only the edited object is felt; outside the entered group: seen through
+      const deaf = new Set(materials.filter((m) => m.pickable === false).map((m) => m.name));
+      const own = (w) => (editing && w.obj === editing ? w.start + editing.mesh.faces.length : w.end); // (Q: the thin faces come first)
       let mesh = scene;
       let map = null;
-      if (owners.some((w) => w.end > w.start && out(w.obj))) {
-        const parts = [];
+      if (owners.some((w) => w.end > w.start && (out(w.obj) || own(w) < w.end)) || (deaf.size && scene.faces.some((f) => deaf.has(f.mat)))) {
+        const faces = [];
         const m = [];
         for (const w of owners) {
           if (out(w.obj)) continue;
-          parts.push(w.obj.mesh);
-          for (let f = w.start; f < w.end; f++) m.push(f);
+          for (let f = w.start; f < own(w); f++) if (!deaf.has(scene.faces[f].mat)) (faces.push(scene.faces[f]), m.push(f));
         }
-        mesh = merge(nothing, ...parts);
+        mesh = { positions: scene.positions, faces };
         map = Int32Array.from(m);
       }
       return (pickCache = { scene, editing, mesh, map });
@@ -1623,11 +1674,118 @@
       if (storySkin && ui.render.mode === 'gpu' && gpu) objs = objs.filter((o) => !storySkin.names.has(o.name) && !isHole(o.inst));
       if (!skyShow.mine || !skyShow.iau) objs = objs.filter((o) => !o.skyLine || skyShow[o.skyLine]); // the sky switches
       let n = 0;
-      owners = objs.map((o) => ({ obj: o, start: n, end: (n += o.mesh.faces.length) }));
-      sceneParts = objs.map((o) => (scope.length && !inScope(o) && o !== editing ? dimmed(o.mesh) : o.mesh));
+      // what is shown of an object: its mesh made solid by its materials' thickness (src/thick.js); the one in Q: its own mesh
+      const made = objs.map((o) => (o === editing ? editMade(o) : thickOf(o)));
+      owners = objs.map((o, k) => ({ obj: o, start: n, end: (n += made[k].mesh.faces.length), mesh: made[k].mesh, src: made[k].src }));
+      plotLabels = objs.flatMap((o, k) => (made[k].labels?.length && !(scope.length && !inScope(o)) ? made[k].labels : []));
+      sceneParts = objs.map((o, k) => (scope.length && !inScope(o) && o !== editing ? dimmed(made[k].mesh) : made[k].mesh));
+      thickLines = null;
       scene = merge(nothing, ...sceneParts);
       placedVer++;
       workshopChanged();
+    };
+    // ---- Thickness (src/thick.js): an object's mesh made solid by its materials' `thick`; cached per mesh and palette
+    const thickCache = new WeakMap();
+    let plotLabels = []; // the plots' numbers and names (src/plot.js), drawn facing the eye each frame
+    let thickSig = '';
+    // (a plot's JSON counts too: a short hash of it)
+    const plotHash = (p) => {
+      const t = JSON.stringify(p);
+      let h = 2166136261;
+      for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+      return (h >>> 0).toString(36);
+    };
+    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE || m.plot).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}:${m.plot ? plotHash(m.plot) : '-'}:${m.plot ? m.color : ''}`).join('|');
+    // the organic body (rods and balls melted into one) is worked out in a worker (src/organic/worker.js), so a big one does not
+    // stop the program: until it comes, the object shows its last body (or none), then the scene is rebuilt with the new one
+    const organicDone = new WeakMap(); // mesh -> { sig, body }
+    const organicLast = new Map(); // object id -> the body shown meanwhile
+    const organicWant = new Map(); // object id -> { mesh, sig } waiting for the worker
+    const organicBusy = new Set(); // object ids the worker is on
+    let organicWorker; // Worker | null (none: worked out here)
+    const organicJob = (id) => {
+      const w = organicWant.get(id);
+      if (!w || organicBusy.has(id)) return;
+      organicWant.delete(id);
+      if (organicWorker === undefined) {
+        try {
+          organicWorker = new Worker(new URL('./src/organic/worker.js', import.meta.url), { type: 'module' });
+          organicWorker.onmessage = (e) => organicGot(e.data);
+          // (no worker after all, e.g. a page that cannot load it: what was sent is worked out here, then from here on)
+          organicWorker.onerror = () => {
+            organicWorker = null;
+            for (const [id, w] of [...organicJobs]) organicGot({ id, body: organicMesh({ positions: w.mesh.positions, faces: [], edges: w.mesh.edges, points: w.mesh.points }, paletteMap) });
+          };
+        } catch {
+          organicWorker = null;
+        }
+      }
+      const mesh = { positions: w.mesh.positions, faces: [], edges: w.mesh.edges, points: w.mesh.points };
+      organicJobs.set(id, w);
+      if (!organicWorker) return organicGot({ id, body: organicMesh(mesh, paletteMap) }, true); // (here: during the rebuild that asked)
+      organicBusy.add(id);
+      organicWorker.postMessage({ id, mesh, palette: paletteMap });
+    };
+    const organicJobs = new Map(); // id -> { mesh, sig } sent
+    const organicGot = ({ id, body, error }, here = false) => {
+      const w = organicJobs.get(id);
+      organicJobs.delete(id);
+      organicBusy.delete(id);
+      if (error) console.warn('[organic]', error);
+      if (w) organicDone.set(w.mesh, { sig: w.sig, body });
+      if (w) organicLast.set(id, body);
+      if (here) return;
+      if (organicWant.has(id)) organicJob(id); // (it changed again meanwhile)
+      if (w && w.sig === thickSig) (rebuild(), redraw());
+    };
+    const organicOf = (o) => {
+      if (!hasOrganic(o.mesh, paletteMap)) return (organicLast.delete(o.id), null);
+      const done = organicDone.get(o.mesh);
+      if (done && done.sig === thickSig) return (organicLast.set(o.id, done.body), done.body);
+      const sent = organicJobs.get(o.id);
+      if (!(sent && sent.mesh === o.mesh && sent.sig === thickSig)) {
+        organicWant.set(o.id, { mesh: o.mesh, sig: thickSig });
+        organicJob(o.id);
+        const now = organicDone.get(o.mesh); // (worked out here, at once)
+        if (now && now.sig === thickSig) return now.body;
+      }
+      return organicLast.get(o.id) ?? null;
+    };
+    const thickOf = (o) => {
+      if (!needsThick(o.mesh, paletteMap)) return { mesh: o.mesh, src: null };
+      const body = organicOf(o);
+      const had = thickCache.get(o.mesh);
+      if (had && had.sig === thickSig && had.body === body) return had;
+      const hard = had && had.sig === thickSig ? had.hard : thickMesh(o.mesh, paletteMap, { organic: 'skip' });
+      const out = body?.faces.length ? { ...joinMeshes(hard.mesh, hard.src, body), labels: hard.labels, sig: thickSig, hard, body } : { ...hard, sig: thickSig, hard, body };
+      thickCache.set(o.mesh, out);
+      return out;
+    };
+    // Q: the thin model to work on, with its organic body over it, see-through (the ghost copies of its materials) and not felt
+    const GHOST = '\u0001ghost';
+    const editMade = (o) => {
+      const body = organicOf(o);
+      if (!body?.faces.length) return { mesh: o.mesh, src: null };
+      const ghost = { positions: body.positions, faces: body.faces.map((f) => ({ ...f, mat: `${f.mat}${GHOST}` })) };
+      return joinMeshes(o.mesh, null, ghost);
+    };
+    // the face of an object's own mesh that a face of the scene was made from (-1: a sphere or a cylinder of an edge or point)
+    const ownerOf = (obj) => owners.find((w) => w.obj === obj);
+    const localFace = (w, face) => (w ? (w.src ? (w.src[face - w.start] ?? -1) : face - w.start) : -1);
+    // the edges and points with a material but no thickness: lines and dots in the view (marks), per colour
+    let thickLines = null;
+    const thickMarks = () => {
+      if (!thickLines) {
+        const byColor = new Map(), dots = [];
+        for (const w of owners) {
+          if (!w.obj.mesh.edges?.length && !w.obj.mesh.points?.length) continue;
+          const lm = lineMarks(w.obj.mesh, paletteMap, { all: w.obj === editing });
+          for (const l of lm.lines) (byColor.get(l.color) ?? byColor.set(l.color, []).get(l.color)).push(l.pts);
+          dots.push(...lm.dots);
+        }
+        thickLines = { lines: [...byColor].map(([color, lines]) => ({ name: 'mat-lines', color, width: 2, opacity: 1, lines })), dots };
+      }
+      return thickLines;
     };
     const shifted = (mesh, d) => ({ ...mesh, positions: mesh.positions.map((q) => [q[0] + d[0], q[1] + d[1], q[2] + d[2]]) });
     // how far a flying prism still is from where it lands, as a fraction of its flight
@@ -3334,7 +3492,7 @@
         const verts = new Int32Array(total);
         ps.faces.forEach((f, i) => verts.set(f.v, start[i]));
         picker.ver++;
-        picker.owners.set(picker.ver, { map, list: owners.map((w) => ({ id: w.obj.id, mesh: w.obj.mesh, start: w.start, end: w.end })) });
+        picker.owners.set(picker.ver, { map, list: owners.map((w) => ({ id: w.obj.id, mesh: w.mesh, start: w.start, end: w.end })) });
         for (const v of picker.owners.keys()) if (v < picker.ver - 4) picker.owners.delete(v);
         picker.worker.postMessage({ type: 'scene', ver: picker.ver, pos, start, verts, cam: { ...cam } }, [pos.buffer, start.buffer, verts.buffer]);
         picker.sent = ps;
@@ -3350,7 +3508,7 @@
       if (L.ver === picker.ver) return { ...L.hit, face };
       // an answer for an older scene: still good for an object whose mesh is the same; its faces now start elsewhere
       const old = then.list.find((w) => face >= w.start && face < w.end);
-      const now = old && owners.find((w) => w.obj.id === old.id && w.obj.mesh === old.mesh);
+      const now = old && owners.find((w) => w.obj.id === old.id && w.mesh === old.mesh);
       return now ? { ...L.hit, face: now.start + (face - old.start) } : null;
     };
     if (typeof Worker !== 'undefined' && !new URLSearchParams(location.search).has('nopickworker')) startPicker();
@@ -3653,7 +3811,7 @@
       if (out.some((x) => !x.hole)) redraw(); // a scene turns: the next frame comes
       return out;
     };
-    const screenKey = (fi, o) => `${o?.id ?? ''}:${fi - (owners.find((w) => w.obj === o)?.start ?? 0)}`;
+    const screenKey = (fi, o) => `${o?.id ?? ''}:${localFace(ownerOf(o), fi)}`;
     const homography = (q, w, h) => {
       // maps (0,0) (w,0) (w,h) (0,h) onto the four points q (x, y): the 8 unknowns of a projective map, by Gaussian elimination
       const src = [[0, 0], [w, 0], [w, h], [0, h]];
@@ -3906,6 +4064,21 @@
       };
       const marks = [...skyMarks(), ...(fore.lines?.length ? [{ name: 'fore', color: '#9aa3ad', width: 1, opacity: 0.45, lines: fore.lines }] : []), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
       vvHooks.marks?.(marks, gcam);
+      frameHooks.tags?.();
+      frameHooks.plot?.();
+      frameHooks.mode?.();
+      // the edges and points with a material but no thickness: lines, and small crosses for the points (as big on screen anywhere)
+      const tm = thickMarks();
+      if (tm.lines.length) marks.push(...tm.lines);
+      if (tm.dots.length) {
+        const byColor = new Map();
+        for (const d of tm.dots) {
+          const r = Math.hypot(...d.at.map((c, i) => c - eye0[i])) * 0.006 / zoomNow;
+          const cross = [0, 1, 2].map((k) => [d.at.map((c, j) => c - (j === k ? r : 0)), d.at.map((c, j) => c + (j === k ? r : 0))]);
+          (byColor.get(d.color) ?? byColor.set(d.color, []).get(d.color)).push(...cross);
+        }
+        for (const [color, lines] of byColor) marks.push({ name: 'mat-dots', color, width: 3, opacity: 1, lines });
+      }
       if (planet) marks.push(planetEdges());
       lastMarks = marks;
       // four short 45° ticks in the corners round a middle (R px on screen), drawn with the marks
@@ -4245,7 +4418,7 @@
     // ui.view.studio (/studio, the studio switch; no key by default): studio light (key, fill, rim) that follows the camera
     let sceneMaterial = {}; // saved scene lighting strengths, independent of surface materials
     // the installed app (or ?pwa) has no keyboard and is meant for small screens: no filmic look there
-    const EMBED = /[?&]store\b/.test(location.search); // ?store: this page is the store pane of another one (its own engine, its own scene)
+    const EMBED = false; // (the store pane is gone: the page is never the store of another one)
     if (EMBED) document.body.classList.add('embed');
     // ?show=<scene file>: this page is a scene screen of another one (a material's `scene`): no panels, the scene turns round its middle
     const SHOW = (() => {
@@ -6721,6 +6894,7 @@
     // merge: added to the scene (the MERGE switch by default; /merge says true, /load replace)
     const loadScene = async (data, replace = false, merge = ui.view.merge) =>
       withLoader(data?.name ?? 'scene', async () => {
+        data = unpackScene(data); // (v3: the compact meshes back to the plain shape)
         const had = allObjects().length > 0;
         if ((replace || !merge) && had) clearScene();
         if (replace || !merge || !had) (sceneUnit = typeof data?.unit === 'string' ? data.unit : null), (sceneMeta = data?.metadata && typeof data.metadata === 'object' ? data.metadata : null);
@@ -6749,7 +6923,8 @@
           })
         : ((startScene = startScene === name ? name : null), withLoader(name.replace(/^saved:/, ''), async () => loadScene(await sceneOf(name), how === 'replace', how === 'merge' ? true : how === 'replace' ? false : ui.view.merge)));
     const centroid = (ps) => ps.reduce((s, p) => s.map((c, i) => c + p[i] / ps.length), [0, 0, 0]);
-    const addScene = async ({ objects: raw, palette: extra, prototypes, start, cloud: points, cloudProtos, vehicle: ride, figures, skyLines, paths, joints: rawJoints, backdrop, vvSketch }) => {
+    const addScene = async (doc) => addSceneDoc(unpackScene(doc));
+    const addSceneDoc = async ({ objects: raw, palette: extra, prototypes, start, cloud: points, cloudProtos, vehicle: ride, figures, skyLines, paths, joints: rawJoints, backdrop, vvSketch }) => {
       if (backdrop !== undefined) sceneBackdrop = backdrop; // (a sky far behind a ground scene, in the headset)
       if (scope.length) ((scope = []), rebuild()); // a scene comes in at the top, not into the entered group
       const madeIds = new Map(); // name -> id of the objects made by this load (for the joints)
@@ -6916,6 +7091,8 @@
     // The material palette is data: { name, color, metal, rough, alpha, emit, soft } per entry (the built-in ones a little soft, 0.3). A face points at an entry by
     // name (`face.mat`), so editing an entry changes every face made of it. With a db the palette is the collection
     // "palette" (one document per material), so Claude can read and write it the same way.
+    // ∅: no material. A face, an edge or a point with it is not there (it is helper geometry, seen only in Q, faintly)
+    const NONE_MAT = { name: NONE, color: '#9aa3ad', metal: 0, rough: 1, alpha: 0.12, emit: 0, soft: 0 };
     const MATERIALS = [
       { name: 'plaster', color: '#e9e4d8', metal: 0, rough: 0.9, alpha: 1, emit: 0, soft: 0.3 },
       { name: 'sand', color: '#c9b79a', metal: 0, rough: 0.95, alpha: 1, emit: 0, soft: 0.3 },
@@ -6933,18 +7110,26 @@
       { name: 'lacquer-blue', color: '#2257b8', metal: 0.15, rough: 0.12, alpha: 1, emit: 0, soft: 0.3 },
       { name: 'lamp', color: '#ffd36b', metal: 0, rough: 0.5, alpha: 1, emit: 1, soft: 0.3 },
       { name: 'monitor', color: '#101418', metal: 0.1, rough: 0.3, alpha: 1, emit: 0.3, soft: 0.3, url: 'https://example.com' },
+      NONE_MAT,
     ];
     let materials = MATERIALS.map((m) => ({ ...m }));
-    const toMap = () => Object.fromEntries(materials.map(({ name, ...m }) => [name, m]));
+    // (+ the ghost of every organic material: its body in Q, see-through)
+    const toMap = () => (materials.some((m) => m.name === NONE) || materials.push({ ...NONE_MAT }), Object.fromEntries([...materials.map(({ name, ...m }) => [name, m]), ...materials.filter((m) => m.organic).map(({ name, ...m }) => [`${name}${GHOST}`, { ...m, alpha: Math.min(m.alpha ?? 1, 0.3), thick: 0, organic: false }])]));
     let paletteMap = toMap(); // what the renderers get: a NEW object on every change, so they rebuild
     const syncPalette = () => {
       paletteMap = toMap();
+      pickCache = { scene: null };
+      thickSig = thickSigNow();
       rebuild();
       redraw();
     };
     // ui.paint.current: the index of the chosen material in `materials`
     let paletteCol = null; // db collection "palette"
     const paletteEl = document.getElementById('palette');
+    try {
+      const st = JSON.parse(localStorage.getItem('3draft.matRows') || '{}');
+      for (const k of ['url', 'shader']) paletteEl.classList.toggle(k, st[k] === true); // (off unless /mat url-on, /mat shader-on)
+    } catch {}
     let pickerSet = null; // set by the colour picker below
     const swatchesEl = document.getElementById('swatches');
     const currentEl = document.getElementById('current');
@@ -6959,11 +7144,19 @@
         b.className = `sw${i === ui.paint.current ? ' on' : ''}`;
         // a see-through material shows its color over a checker
         b.style.background = m.alpha < 1 ? `linear-gradient(${m.color}${Math.round(m.alpha * 255).toString(16).padStart(2, '0')}, ${m.color}${Math.round(m.alpha * 255).toString(16).padStart(2, '0')}), repeating-conic-gradient(#888 0 25%, #ccc 0 50%) 0 0 / 8px 8px` : m.color;
-        if (m.metal > 0.5) b.style.boxShadow = 'inset 0 0 0 2px #ffffff55, inset 0 -6px 8px #00000044';
+        if (m.metal > 0.5) b.style.background = `linear-gradient(160deg, #ffffff66, transparent 45%, #00000040), ${b.style.background}`; // (metal: a sheen, no shadow)
         b.title = `${m.name}: metal ${m.metal} rough ${m.rough} alpha ${m.alpha} emit ${m.emit}${m.soft ? ` soft ${m.soft}` : ''}`;
+        b.classList.toggle('nopick', m.pickable === false);
+        b.title = m.pickable === false ? `${b.title} · not aimed at (O)` : b.title;
+        b.dataset.dragmat = i; // (drag it onto a face, or in Q a point or a line: that gets the material)
         b.addEventListener('click', () => (ui.paint.current = i)); // (the palette follows in uiRender)
         swatchesEl.append(b);
       });
+      // the last square: + a new material (a copy of the current one)
+      const add = Object.assign(document.createElement('button'), { type: 'button', className: 'sw add', textContent: '+', title: 'a new material: a copy of the current one' });
+      add.setAttribute('aria-label', 'a new material');
+      add.addEventListener('click', () => addMaterial());
+      swatchesEl.append(add);
       const m = materials[ui.paint.current];
       currentEl.textContent = m.name;
       document.getElementById('custom').value = m.color;
@@ -6972,11 +7165,58 @@
         document.getElementById(`p-${k}`).value = m[k] ?? 0;
         document.getElementById(`v-${k}`).textContent = (m[k] ?? 0).toFixed(2);
       }
+      document.getElementById('p-thick').value = thickToSlider(m.thick ?? 0);
+      if (document.activeElement !== document.getElementById('t-thick')) document.getElementById('t-thick').value = m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : '';
+      document.getElementById('p-org').checked = m.organic === true;
+      document.getElementById('p-blend').value = blendOf(m);
+      document.getElementById('p-blend').disabled = m.organic !== true;
+      document.getElementById('v-blend').textContent = blendOf(m).toFixed(2);
       document.getElementById('p-url').value = m.url ?? m.scene ?? m.image ?? '';
+      const plotEl = document.getElementById('p-plot');
+      plotEl.closest('label').hidden = !m.plot;
+      if (m.plot && document.activeElement !== plotEl) plotEl.value = JSON.stringify(m.plot, null, 1);
       const procSel = document.getElementById('p-proc');
       if (!procSel.options.length) procSel.innerHTML = ['--', ...PROCEDURALS].map((k) => `<option value="${k}">${k}</option>`).join('');
       procSel.value = m.procedural?.kind ?? '--';
     };
+    // the wall thickness (metres): the slider (logarithmic) or a length typed in; 0: none
+    const setThick = (m, t) => {
+      if (t > 0) m.thick = t;
+      else delete m.thick;
+      saveMaterial(m);
+      syncPalette();
+      swatchSig = '';
+      redraw();
+    };
+    // organic: the switch and how far the pieces blend (src/thick.js)
+    const setOrganic = (m, on, blend) => {
+      if (on) m.organic = true;
+      else delete m.organic;
+      if (blend !== undefined) m.blend = blend;
+      saveMaterial(m);
+      syncPalette();
+      swatchSig = '';
+      if (!paletteEl.hidden) showPalette();
+    };
+    document.getElementById('p-org').addEventListener('change', (e) => setOrganic(materials[ui.paint.current], e.target.checked));
+    document.getElementById('p-blend').addEventListener('input', (e) => {
+      const m = materials[ui.paint.current];
+      document.getElementById('v-blend').textContent = Number(e.target.value).toFixed(2);
+      setOrganic(m, m.organic === true, Number(e.target.value));
+    });
+    document.getElementById('p-thick').addEventListener('input', (e) => {
+      const m = materials[ui.paint.current];
+      const t = sliderToThick(Number(e.target.value));
+      document.getElementById('t-thick').value = t > 0 ? lengthText(t).replace(/\s+/g, '') : '';
+      setThick(m, t);
+    });
+    document.getElementById('t-thick').addEventListener('change', (e) => {
+      const t = parseLength(e.target.value.trim() === '' ? '0' : e.target.value);
+      if (t === null) return void (e.target.value = '');
+      setThick(materials[ui.paint.current], t);
+      document.getElementById('p-thick').value = thickToSlider(t);
+    });
+    document.getElementById('t-thick').addEventListener('keydown', (e) => e.stopPropagation()); // (typing a length is not a command)
     document.getElementById('p-proc').addEventListener('change', (e) => {
       const m = materials[ui.paint.current];
       const k = e.target.value;
@@ -7015,6 +7255,28 @@
       });
       document.getElementById(`p-${k}`).addEventListener('change', () => saveMaterial(materials[ui.paint.current]));
     }
+    // the plot's JSON: read when the field is left (or Ctrl+Enter)
+    const plotEl = document.getElementById('p-plot');
+    const plotSet = () => {
+      const m = materials[ui.paint.current];
+      if (!m?.plot) return;
+      let p;
+      try {
+        p = JSON.parse(plotEl.value);
+      } catch (err) {
+        return sceneNote(`plot: not JSON (${err.message})`);
+      }
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return sceneNote('plot: an object, { type, data | csv | grid, x, y, z, title }');
+      if (!PLOT_TYPES.includes(p.type)) sceneNote(`plot: type ${p.type ?? '?'} is not one of ${PLOT_TYPES.join(', ')} (line is drawn)`);
+      m.plot = p;
+      saveMaterial(m);
+      syncPalette();
+    };
+    plotEl.addEventListener('change', plotSet);
+    plotEl.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // (typing is not flying)
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) (e.preventDefault(), plotSet());
+    });
     const urlEl = document.getElementById('p-url');
     const cleanUrl = (v) => {
       const t = v.trim();
@@ -7219,7 +7481,7 @@
       openSide(paletteEl);
       if (!paletteEl.hidden) showPalette();
     };
-    document.getElementById('addColor').addEventListener('click', () => {
+    const addMaterial = () => {
       // a new material starts as a copy of the selected one
       let n = materials.length;
       while (materials.some((m) => m.name === `m${n}`)) n++;
@@ -7229,107 +7491,15 @@
       saveMaterial(m);
       showPalette();
       syncPalette();
-    });
-    // ---- Two scenes, two engines: the build (this page) and the store (loose objects, the timber stock), which is this same page loaded
-    // in an iframe (?store) on the left, a third of the width, while B has it open. Each engine has its own objects, undo steps and
-    // camera, so nothing is copied between them; the keys go to the one the pointer is over (it takes the keyboard focus, the clicked
-    // one too). In the store: target an object (T) and press M, and the model goes to the build as the brush M puts down.
-    const sceneName = EMBED ? 'store' : 'build';
-    const sceneBtn = document.getElementById('sceneBtn');
+    };
+    const sceneName = 'build'; // (the store pane beside the build is gone: one scene, this one)
+    // the middle of a mesh's base (x and z: the middle, y: the lowest)
     const baseCentre = (mesh) => {
       const lo = [Infinity, Infinity, Infinity];
       const hi = [-Infinity, -Infinity, -Infinity];
       for (const q of mesh.positions) q.forEach((c, i) => ((lo[i] = Math.min(lo[i], c)), (hi[i] = Math.max(hi[i], c))));
       return [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
     };
-    const seedStore = () => {
-      const wood = materials.find((m) => m.name === 'wood');
-      // loose on the floor: name, size (m), where
-      for (const [name, size, at] of [
-        ['lath', [2, 0.03, 0.05], [-0.2, 0, -1.5]],
-        ['board', [2, 0.025, 0.2], [0.3, 0, -0.9]],
-        ['plank', [2, 0.05, 0.3], [0, 0, -0.2]],
-        ['beam', [2, 0.1, 0.1], [-0.4, 0, 0.5]],
-        ['plywood', [2.44, 0.012, 1.22], [0.2, 0, 1.6]],
-      ]) {
-        const mesh = box({ size, at: [at[0], size[1] / 2, at[2]], color: wood?.color });
-        mesh.faces.forEach((f) => (f.mat = 'wood'));
-        create(name, mesh);
-      }
-      history.splice(0); // the stock is not an undo step
-    };
-    let storeFrame = null;
-    const focusPane = (store) => {
-      if (store) storeFrame?.contentWindow?.focus();
-      else {
-        storeFrame?.blur();
-        window.focus();
-      }
-      document.body.classList.toggle('focusStore', Boolean(store));
-    };
-    // a host page (spider-diorama on Reddit): no store at all (no pane, no 7, no /store, no button)
-    const STORE_OFF = Boolean(globalThis.SPIDER_HOST) || /[?&]nostore\b/.test(location.search);
-    if (STORE_OFF) sceneBtn.hidden = true;
-    const toggleStore = (on = !document.body.classList.contains('split')) => {
-      if (STORE_OFF) return void (on && sceneNote('the store is off here'));
-      if (EMBED) return void parent.postMessage({ type: 'store-toggle' }, location.origin); // 7 in the store closes it
-      if (editing && on) leaveEdit();
-      if (on && !storeFrame) {
-        const u = new URL(location.href);
-        u.hash = '';
-        u.searchParams.set('store', '1');
-        storeFrame = document.createElement('iframe');
-        storeFrame.id = 'storePane';
-        storeFrame.title = 'store';
-        storeFrame.src = u.href;
-        storeFrame.addEventListener('load', () => document.body.classList.contains('focusStore') && focusPane(true)); // focus given before it loaded is lost
-        document.body.append(storeFrame);
-      }
-      document.body.classList.toggle('split', on);
-      if (storeFrame) storeFrame.hidden = !on;
-      sceneBtn.classList.toggle('on', on);
-      focusPane(on);
-      redraw();
-    };
-    if (!EMBED) {
-      // the keyboard follows the pointer: over the store it goes there, over the build it comes back
-      document.addEventListener('pointermove', () => {
-        if (storeFrame && document.activeElement === storeFrame) focusPane(false);
-      });
-      window.addEventListener('message', (e) => {
-        if (e.origin !== location.origin || e.source !== storeFrame?.contentWindow) return;
-        const d = e.data ?? {};
-        if (d.type === 'focus') focusPane(true);
-        else if (d.type === 'store-toggle') {
-          toggleStore(false);
-          focusPane(false);
-        } else if (d.type === 'drag-start' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          useBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) });
-          document.body.classList.add('dropping');
-          pointer = { x: d.x, y: d.y };
-          redraw();
-        } else if (d.type === 'drag-move') {
-          pointer = { x: d.x, y: d.y };
-          redraw();
-        } else if (d.type === 'drag-end' || d.type === 'drag-cancel') {
-          document.body.classList.remove('dropping');
-          const over = d.type === 'drag-end' && stage.getBoundingClientRect().left <= d.x && d.x <= innerWidth && d.y >= stage.getBoundingClientRect().top;
-          dropBrush(d.x, d.y, over);
-          focusPane(false);
-        } else if (d.type === 'brush-place' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          placeBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) }); // gg in the store: a copy floats here, to be stuck down
-        } else if (d.type === 'brush' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          useBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) });
-          const label = sceneBtn.querySelector('span');
-          label.textContent = `M: ${brush.name}`;
-          setTimeout(() => (label.textContent = 'store'), 1400);
-        }
-      });
-    } else {
-      const claim = () => parent.postMessage({ type: 'focus' }, location.origin); // the parent hands the keyboard over
-      document.addEventListener('pointermove', () => document.hasFocus() || claim());
-      document.addEventListener('pointerdown', claim);
-    }
     // The brush: the model that M puts down in the build scene. Target an object in the store (T) and it becomes the brush, either when
     // you press M there or when you switch to the build; M then places a copy of it (base middle at the cross), every time. The chip
     // next to the place button names it; a click on the chip goes back to the plain prism.
@@ -7485,7 +7655,6 @@
       if (!xf?.place) pointer = null; // (placing: the pointer is over the build and carries on from here)
       redraw();
     };
-    sceneBtn.addEventListener('click', () => toggleStore());
     // Pick material (the eyedropper): the material of the face under the cross becomes the selected one. A face that only
     // has a colour selects the entry with that colour, or starts a new entry from it.
     let picking = false;
@@ -7517,14 +7686,31 @@
       return true;
     };
     pickBtn.addEventListener('click', () => armPick(!picking));
-    const paintFaces = (obj, faces) => {
+    const paintFaces = (obj, faces, { only = false } = {}) => {
       const m = materials[ui.paint.current];
-      const base = owners.find((o) => o.obj === obj).start;
+      // in Q with points or edges picked, the paint goes to them (every UI: the HUD's swatches, ctrl+click, the palette)
+      if (!only && editing === obj && (sel.kind === 'vertex' || sel.kind === 'edge') && sel.items.length) return paintElements(obj, sel.kind, sel.items);
+      const w = ownerOf(obj);
+      const local = faces && new Set([...faces].map((f) => localFace(w, f)));
+      // an organic material goes onto the skeleton: the painted faces' edges and corners (its rods and balls), not the faces
+      if (m.organic && m.thick > 0) {
+        const fs = obj.mesh.faces.filter((_, i) => !faces || local.has(i));
+        const ed = faceEdges({ faces: fs });
+        const pts = [...new Set(fs.flatMap((f) => f.v))];
+        if (!ed.length && !pts.length) return;
+        const before = obj.mesh;
+        const inst0 = obj.inst;
+        if (obj.inst) delete obj.inst;
+        history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
+        change(obj, setElementMats(setElementMats(obj.mesh, 'edge', ed, () => m.name), 'vertex', pts, () => m.name));
+        redraw();
+        return (editing ? noteEdit : noteObj)(`${m.name} (organic): ${ed.length} edge${ed.length === 1 ? '' : 's'} and ${pts.length} point${pts.length === 1 ? '' : 's'}`);
+      }
       const before = obj.mesh;
       const inst0 = obj.inst;
       if (obj.inst) delete obj.inst; // (a painted instance is a model of its own: the others keep the prototype)
       history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
-      change(obj, { ...obj.mesh, faces: obj.mesh.faces.map((f, i) => (!faces || faces.has(i + base) ? { ...f, color: m.color, mat: m.name } : f)) });
+      change(obj, { ...obj.mesh, faces: obj.mesh.faces.map((f, i) => (!faces || local.has(i) ? { ...f, color: m.color, mat: m.name } : f)) });
       redraw();
     };
     // /: only the model under the cross stays in the picture; / again brings the whole scene back.
@@ -7570,9 +7756,8 @@
     const scrub = () => {
       if (!hit || !paintArmed()) return;
       const obj = owner(hit.face);
-      const base = owners.find((o) => o.obj === obj)?.start;
-      if (!obj || base === undefined) return;
-      const i = hit.face - base;
+      const i = localFace(ownerOf(obj), hit.face);
+      if (!obj || i < 0) return;
       const f = obj.mesh.faces[i];
       const m = materials[ui.paint.current];
       if (!f || (f.color === m.color && f.mat === m.name)) return;
@@ -7848,9 +8033,11 @@
         if (xf) barText.innerHTML = xf.place ? hudText(barNote) : `move ${hudText(xf.obj.name ?? '')}${barNote ? `<span class="note">${hudText(barNote)}</span>` : ''}`; // G outside edit mode (placing: its own line)
         return;
       }
-      // in edit mode the bar only carries notes (why a key did nothing); the console shows the mode
-      bar.hidden = !barNote;
-      barText.innerHTML = barNote ? `<span class="note">${hudText(barNote)}</span>` : '';
+      // in edit mode no text in the middle of the screen: a note (why a key did nothing, what happened) goes to the info line;
+      // the bar keeps only the ■ mat button, and only without the HUD (the HUD has its own)
+      if (barNote) (sceneNote(barNote), (barNote = ''));
+      bar.hidden = document.body.classList.contains('hud');
+      barText.innerHTML = '';
     };
     const vsub = (a, b) => a.map((c, i) => c - b[i]);
     const vadd = (a, b) => a.map((c, i) => c + b[i]);
@@ -9943,28 +10130,37 @@
       };
     };
     const pointedObject = () => lockedObject() ?? hitObj() ?? null;
-    // O: the selection, the target or the object under the cross is no longer aimed at (pickable: false) or is again; the pointer
-    // sees through it, so you can work inside it (a clear block of water or jelly). Shift+O makes every object aimable again.
+    // O: the material under the cross is no longer aimed at (pickable: false), wherever it is: the pointer sees through its
+    // faces, so you can work inside it (a clear block of water or jelly, an organic body over its skeleton). With nothing under
+    // the cross, O switches the current material (the panel's). Shift+O makes every material (and object) aimable again.
     const togglePickable = (all = false) => {
-      const list = all ? allObjects().filter((o) => o.pickable === false) : unitsOf(pickedObjs().length ? pickedObjs() : [lockedObject() ?? hitObj()].filter(Boolean));
-      if (!list.length) return sceneNote(all ? 'every object can be aimed at' : 'O: nothing under the cross, no target, no selection');
-      const off = all ? false : list.some((o) => o.pickable !== false);
-      const was = list.map((o) => [o, o.pickable]);
-      const set = (o, v) => {
+      const face = !all && hit && hit.face >= 0 ? scene.faces[hit.face] : null;
+      const under = face ? materials.find((m) => m.name === face.mat) : null;
+      const list = all ? materials.filter((m) => m.pickable === false) : [under ?? materials[ui.paint.current]].filter(Boolean);
+      const objs = all ? allObjects().filter((o) => o.pickable === false) : [];
+      if (!list.length && !objs.length) return sceneNote(all ? 'every material can be aimed at' : 'O: no material under the cross, none chosen');
+      const off = all ? false : list[0].pickable !== false;
+      const was = list.map((m) => [m, m.pickable]);
+      const wasObj = objs.map((o) => [o, o.pickable]);
+      const setM = (m, v) => (v === false ? (m.pickable = false) : delete m.pickable, saveMaterial(m));
+      const setO = (o, v) => {
         const x = live(o) ?? o;
         if (v === false) x.pickable = false;
         else delete x.pickable;
         if (x.host && col) save(x, () => col.doc(x.id).set(docOf(x)));
       };
-      for (const o of list) set(o, off ? false : true);
+      for (const m of list) setM(m, !off);
+      for (const o of objs) setO(o, true);
       history.push(() => {
-        for (const [o, v] of was) set(o, v);
-        pickCache = { scene: null };
-        redraw();
+        for (const [m, v] of was) setM(m, v);
+        for (const [o, v] of wasObj) setO(o, v);
+        syncPalette();
+        if (!paletteEl.hidden) showPalette();
       });
-      pickCache = { scene: null };
-      sceneNote(off ? `${list.length === 1 ? hudText(list[0].name ?? list[0].id) : `${list.length} objects`}: not aimed at (O again, or Shift+O for all)` : `${list.length} object${list.length > 1 ? 's' : ''} can be aimed at again`);
-      redraw();
+      syncPalette();
+      swatchSig = '';
+      if (!paletteEl.hidden) showPalette();
+      sceneNote(off ? `${list[0].name}: not aimed at, seen through (O on it in the panel, or Shift+O for all)` : all ? `${list.length + objs.length} can be aimed at again` : `${list[0].name} can be aimed at again`);
     };
     // A copy is an instance: the copy and its source share one prototype (the source becomes an instance too, if it was not one).
     // Moved, turned about up or sized it stays an instance; its mesh edited (Q, painting, a tilt) it becomes a model of its own.
@@ -9997,6 +10193,229 @@
     };
     // Shift+X in edit mode with something selected deletes just that: a point takes the faces and lines that use it, a line the faces on
     // it (and the line itself), a face only itself. Nothing selected: it is the object under the cross that goes.
+    // ---- Materials by drag: a square from the palette, the HUD's column or a tag (below) dragged onto the stage. Let go over a
+    // face: the face gets it (an organic one: its edges and corners); in Q over a point or a line: that point or line.
+    // A press that does not move is the button's own click.
+    let matDrag = null; // { i, x0, y0, id, started, ghost }
+    const ghostOff = () => (matDrag?.ghost?.remove(), (matDrag = null));
+    document.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest?.('[data-dragmat]');
+      if (!b || e.button > 0) return;
+      matDrag = { i: Number(b.dataset.dragmat), x0: e.clientX, y0: e.clientY, id: e.pointerId, started: false, ghost: null };
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (!matDrag || e.pointerId !== matDrag.id) return;
+      if (!matDrag.started) {
+        if (Math.hypot(e.clientX - matDrag.x0, e.clientY - matDrag.y0) < 7) return;
+        const m = materials[matDrag.i];
+        if (!m) return ghostOff();
+        matDrag.started = true;
+        matDrag.ghost = Object.assign(document.createElement('div'), { id: 'matGhost', title: m.name });
+        matDrag.ghost.style.background = m.color;
+        document.body.append(matDrag.ghost);
+      }
+      e.preventDefault();
+      matDrag.ghost.style.left = `${e.clientX}px`;
+      matDrag.ghost.style.top = `${e.clientY}px`;
+      // the stage under it follows: the cross, and in Q the point or line it would take
+      if (stage.contains(document.elementFromPoint(e.clientX, e.clientY))) ((pointer = { x: e.clientX, y: e.clientY }), redraw());
+    }, true);
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // the material i onto what is at (x, y) on the screen
+    const dropMaterial = async (i, x, y) => {
+      if (!materials[i] || viewOnly) return false;
+      const under = document.elementFromPoint(x, y);
+      if (!stage.contains(under) || under?.closest?.('#matTags')) return false;
+      pointer = { x, y };
+      redraw();
+      await nextFrame();
+      ui.paint.current = i;
+      if (editing) {
+        const v = findSnap();
+        if (v >= 0) return (paintElements(editing, 'vertex', [v]), true);
+        const ed = findEdge();
+        if (ed) return (paintElements(editing, 'edge', [ed]), true);
+      }
+      const o = hit && owner(hit.face);
+      if (!o || (editing && o !== editing)) return (noteEdit?.('drop it on a face (in Q: on a point or a line too)'), false);
+      paintFaces(o, [hit.face], { only: true });
+      return true;
+    };
+    const endDrag = (e) => {
+      if (!matDrag || e.pointerId !== matDrag.id) return;
+      const d = matDrag;
+      ghostOff();
+      if (!d.started) return; // (a click)
+      e.preventDefault();
+      e.stopPropagation();
+      // (the click that follows the drag is not a click on the button)
+      const block = (c) => (c.stopPropagation(), c.preventDefault());
+      window.addEventListener('click', block, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', block, true), 0); // (a touch drag has no click to eat)
+      dropMaterial(d.i, e.clientX, e.clientY);
+    };
+    window.addEventListener('pointerup', endDrag, true);
+    window.addEventListener('pointercancel', (e) => matDrag && e.pointerId === matDrag.id && ghostOff(), true);
+    // ---- Q: the tags. With the button on, every edge and point that has a material gets a small square of it beside it.
+    let matTagsOn = false;
+    const tagsEl = Object.assign(document.createElement('div'), { id: 'matTags', hidden: true });
+    document.body.append(tagsEl);
+    const tagPool = [];
+    const tagsShow = () => {
+      document.getElementById('matTagsBtn').classList.toggle('on', matTagsOn);
+      document.getElementById('matTagsBtn').setAttribute('aria-pressed', String(matTagsOn));
+      gameHudEl?.querySelector?.('[data-mattags]')?.classList.toggle('on', matTagsOn);
+      redraw();
+    };
+    const toggleTags = () => ((matTagsOn = !matTagsOn), tagsShow(), noteEdit(matTagsOn ? 'the materials of the edges and points: drag a square, or click it (,)' : 'tags off'));
+    document.getElementById('matTagsBtn').addEventListener('click', (e) => (e.stopPropagation(), toggleTags()));
+    frameHooks.tags = () => {
+      const on = matTagsOn && editing && gcam && !xf;
+      tagsEl.hidden = !on;
+      if (!on) return;
+      const m = editing.mesh, P = m.positions;
+      const items = [];
+      for (const e of m.edges ?? []) if (P[e.v[0]] && P[e.v[1]]) items.push({ kind: 'edge', it: [...e.v], mat: e.mat, at: P[e.v[0]].map((c, k) => (c + P[e.v[1]][k]) / 2) });
+      for (const d of m.points ?? []) if (P[d.v]) items.push({ kind: 'vertex', it: d.v, mat: d.mat, at: P[d.v] });
+      let n = 0;
+      for (const t of items) {
+        const a = project(gcam, t.at);
+        if (!(a.depth > 0)) continue;
+        const mi = materials.findIndex((x) => x.name === t.mat);
+        if (mi < 0) continue;
+        const b = tagPool[n] ?? (tagPool[n] = tagsEl.appendChild(Object.assign(document.createElement('button'), { type: 'button' })));
+        b.hidden = false;
+        b.style.left = `${a.x + drawing.left}px`;
+        b.style.top = `${a.y + drawing.top}px`;
+        b.style.background = materials[mi].color;
+        b.classList.toggle('none', t.mat === NONE);
+        b.dataset.dragmat = mi;
+        b.title = `${t.mat} · ${t.kind === 'edge' ? 'line' : 'point'} (drag it elsewhere; click: its thickness, as ,)`;
+        b._tag = t;
+        n++;
+      }
+      for (let k = n; k < tagPool.length; k++) tagPool[k].hidden = true;
+    };
+    // ---- Plots (src/plot.js): their numbers, names and titles, always facing the eye (as the K ruler's numbers)
+    const plotSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    plotSvg.id = 'plotLabels';
+    plotSvg.setAttribute('aria-hidden', 'true');
+    document.body.append(plotSvg);
+    const plotPool = [];
+    frameHooks.plot = () => {
+      if (!plotLabels.length || !gcam) {
+        if (plotSvg.childElementCount && plotPool.some((t) => t.style.display !== 'none')) for (const t of plotPool) t.style.display = 'none';
+        return;
+      }
+      let n = 0;
+      const W = innerWidth, H = innerHeight;
+      for (const l of plotLabels) {
+        if (n >= 600) break;
+        const a = project(gcam, l.at);
+        if (!(a.depth > 0)) continue;
+        let x = a.x + drawing.left, y = a.y + drawing.top;
+        if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue;
+        // (a plot small on the screen: no small print; very small: only its title)
+        if (l.span) {
+          const b = project(gcam, [l.at[0], l.at[1] + l.span, l.at[2]]);
+          const px = b.depth > 0 ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
+          if ((l.kind === 'tick' && px < 130) || (l.kind !== 'title' && l.kind !== 'error' && px < 70) || px < 30) continue;
+        }
+        if (l.dir) {
+          // (a tick's number a little beyond its axis, along the face)
+          const b = project(gcam, l.at.map((c, k) => c + l.dir[k] * 1e-3));
+          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          if (d > 1e-9) ((x += (dx / d) * (l.kind === 'axis' ? 26 : 12)), (y += (dy / d) * (l.kind === 'axis' ? 26 : 12)));
+        }
+        const t = plotPool[n] ?? (plotPool[n] = plotSvg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'text')));
+        t.style.display = '';
+        t.setAttribute('x', x.toFixed(1));
+        t.setAttribute('y', y.toFixed(1));
+        t.setAttribute('class', l.kind);
+        t.style.fill = l.color ?? '';
+        if (t.textContent !== l.text) t.textContent = l.text;
+        n++;
+      }
+      for (let k = n; k < plotPool.length; k++) plotPool[k].style.display = 'none';
+    };
+    // ---- the info line's mode: plot and / or organic (the material under the cross, the chosen one, the edited object)
+    const matModeEl = document.getElementById('matMode');
+    let modeSeen = null;
+    let matModeNow = { plot: false, organic: false };
+    frameHooks.mode = () => {
+      const cur = materials[ui.paint.current];
+      const o = editing ?? (hit && owner(hit.face));
+      const m = o?.mesh;
+      const plot = Boolean(cur?.plot) || Boolean(m?.faces.some((f) => paletteMap[f.mat]?.plot));
+      const organic = Boolean(cur?.organic && cur.thick > 0) || Boolean(m && hasOrganic(m, paletteMap));
+      const t = [plot && 'plot', organic && 'organic'].filter(Boolean).join(' · ');
+      if (t === modeSeen) return;
+      modeSeen = t;
+      matModeNow = { plot, organic };
+      matModeEl.hidden = !t;
+      matModeEl.querySelector('b').textContent = t || '–';
+      hudModes(); // (with the HUD: chips in its row of states, beside Q and 0)
+    };
+    // a click on a tag: that edge or point picked, and , on it
+    tagsEl.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b?._tag || !editing) return;
+      e.stopPropagation();
+      const t = b._tag;
+      ui.edit.mode = t.kind;
+      sel = { kind: t.kind, items: [t.it] };
+      ui.paint.current = Number(b.dataset.dragmat);
+      showBar();
+      redraw();
+      thickInQ(false);
+    });
+    tagsEl.addEventListener('pointerdown', (e) => e.stopPropagation()); // (not the stage's)
+    // Shift+M in Q: the picked points (or the points of the picked lines / faces) become one point. With the cursor near a
+    // point, they all go there (that point is the one kept, picked or not); otherwise to their middle. Faces that fold to a line
+    // go, lines that fold to a point go, the edge and point materials follow.
+    const mergeSelection = () => {
+      const orig = editing.mesh;
+      const P = orig.positions;
+      const pts = sel.kind === 'vertex' ? sel.items : sel.kind === 'edge' ? sel.items.flat() : sel.kind === 'face' ? sel.items.flat() : [];
+      const group = new Set(pts.filter((i) => P[i]));
+      const snap = findSnap();
+      if (snap >= 0) group.add(snap);
+      if (group.size < 2) return noteEdit('merge (Shift+M): pick two or more points (1); with the cursor on a point they go there, else to their middle');
+      const keep = snap >= 0 ? snap : Math.min(...group);
+      const to = snap >= 0 ? [...P[snap]] : [0, 1, 2].map((k) => [...group].reduce((a, i) => a + P[i][k], 0) / group.size);
+      const same = P.map((_, i) => (group.has(i) ? keep : i));
+      const faces = orig.faces
+        .map((f) => ({ ...f, v: f.v.map((v) => same[v]).filter((v, i, a) => v !== a[(i + 1) % a.length]) }))
+        .filter((f) => new Set(f.v).size >= 3);
+      const pair = new Set();
+      const once = (a, b) => a !== b && !pair.has(edgeKey(a, b)) && pair.add(edgeKey(a, b));
+      const wire = (editing.wire ?? []).map(([a, b]) => [same[a], same[b]]).filter(([a, b]) => once(a, b));
+      pair.clear();
+      const edges = (orig.edges ?? []).map((e) => ({ ...e, v: e.v.map((v) => same[v]) })).filter((e) => once(...e.v));
+      const dot = new Map();
+      for (const d of orig.points ?? []) dot.set(same[d.v], { ...d, v: same[d.v] }); // (the kept point's own material wins: it comes last if it had one)
+      if (orig.points?.some((d) => d.v === keep)) dot.set(keep, orig.points.find((d) => d.v === keep));
+      // the points nothing uses any more go
+      const used = new Set([...faces.flatMap((f) => f.v), ...wire.flat(), ...edges.flatMap((e) => e.v), ...dot.keys(), keep]);
+      const map = [];
+      const positions = [];
+      P.forEach((q, i) => (used.has(i) ? (map.push(positions.length), positions.push(i === keep ? to : q)) : map.push(-1)));
+      const { edges: _e, points: _p, ...rest } = orig;
+      const mesh = {
+        ...rest,
+        positions,
+        faces: faces.map((f) => ({ ...f, v: f.v.map((v) => map[v]) })),
+        ...(edges.length ? { edges: edges.map((e) => ({ ...e, v: e.v.map((v) => map[v]) })) } : {}),
+        ...(dot.size ? { points: [...dot.values()].map((d) => ({ ...d, v: map[d.v] })) } : {}),
+      };
+      const gone = orig.faces.length - faces.length;
+      ui.edit.mode = 'vertex';
+      sel = { kind: 'vertex', items: [map[keep]] };
+      commit(mesh, wire.map(([a, b]) => [map[a], map[b]]));
+      noteEdit(`merged ${group.size} points ${snap >= 0 ? 'onto the one under the cursor' : 'into their middle'}${gone ? ` · ${gone} face${gone === 1 ? '' : 's'} folded away` : ''}`);
+      showBar();
+      redraw();
+    };
     const deleteSelection = () => {
       const orig = editing.mesh;
       const wire0 = editing.wire ?? [];
@@ -10171,6 +10590,11 @@
           noteEdit(`mirror ${mirrorWait.neg ? '−' : '+'}${'XYZ'[mirrorWait.k]}: X Y Z another axis, - the other side · Enter welds · Esc`);
           return true;
         }
+      }
+      if (editing && !xf && !e.ctrlKey && !e.metaKey && !e.altKey && e.shiftKey && (e.key === 'm' || e.key === 'M')) {
+        e.preventDefault();
+        if (!e.repeat) mergeSelection();
+        return true;
       }
       if (editing && !xf && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'm' || e.key === 'M')) {
         e.preventDefault();
@@ -10528,13 +10952,13 @@
       zen: { run: () => toggleZen(), once: true, plain: true },
       isolate: { run: () => isolate(), once: true },
       palette: { run: () => togglePalette(), once: true },
-      scene: { run: () => toggleStore(), once: true },
       view: { run: () => toggleMode() },
       pick: { run: () => pickMaterial(), once: true },
       filmic: { run: () => toggleFilmic(), once: true },
       smooth: { run: () => toggleSmooth(), once: true },
       studio: { run: () => toggleStudio(), once: true },
       ruler: { run: () => toggleRuler(), once: true, plain: true },
+      thick: { run: () => thickKey(), plain: true },
       light: { run: () => turnLight() },
       target: { run: () => travelTo(), once: true },
       gizmo: { run: () => toggleGizmo(), once: true },
@@ -10547,7 +10971,7 @@
       orbit: { run: () => toggleOrbit(), once: true, plain: true },
       find: { run: () => openFind(), once: true, plain: true },
     };
-    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 7: 'scene', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'ruler', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
+    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'ruler', ',': 'thick', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
     const bindKey = (key, action) => (action ? (KEYMAP[key] = action) : delete KEYMAP[key]);
 
     // ---- Games (format '3draft-game', examples/*.game.json): a universe scene loaded as usual (the starship flies through it)
@@ -11239,9 +11663,8 @@
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
-      <div class="matedit" hidden aria-label="The material"></div>
       <button type="button" class="fold bot" title="the sticks and the round keys: down, up">▾</button>
-      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
+      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><button type="button" data-mattags title="the materials of the edges and points: a small square beside each (drag it, or tap: its thickness)">■<small>mat</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
       <div class="etools">
         <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
         <button type="button" data-tool="g" title="move: drag">G<small>move</small></button>
@@ -11313,6 +11736,8 @@
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m(brush ? `M ${brush.name}` : 'M', '#e9c46a', brush ? `M puts ${brush.name} (Shift+M over nothing: the prism)` : 'place');
       if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
+      if (matModeNow.plot) m('plot', '#e9c46a', 'plot: the material (chosen, or under the cross) draws data');
+      if (matModeNow.organic) m('organic', '#c98d6b', 'organic: rods and balls melted into one body (the edited object, the one under the cross, or the chosen material)');
       if (ui.view.frozen) m(';', '#dee2e6', 'frozen');
       if (document.body.classList.contains('zen')) m('Z', '#f8f9fa', 'zen');
       const key = on.map((x) => `${x[0]}${x[1]}`).join(' ');
@@ -11334,6 +11759,7 @@
     };
     for (const b of gameHudEl.querySelectorAll('[data-tool]'))
       b.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), (hudTool = b.dataset.tool), hudEditShow()));
+    gameHudEl.querySelector('[data-mattags]')?.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), toggleTags()));
     for (const b of gameHudEl.querySelectorAll('[data-mode]'))
       b.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudPress(String(['vertex', 'edge', 'face'].indexOf(b.dataset.mode) + 1)), hudEditShow()));
     for (const b of gameHudEl.querySelectorAll('[data-axis]'))
@@ -11356,6 +11782,7 @@
       const base = owners.find((o) => o.obj === obj)?.start;
       if (base === undefined) return;
       let faces = null;
+      if (editing && (sel.kind === 'vertex' || sel.kind === 'edge') && sel.items.length) return paintElements(obj, sel.kind, sel.items);
       if (editing && sel.kind === 'face' && sel.items.length) {
         const keys = new Set(sel.items.map((k) => k.join(',')));
         faces = new Set();
@@ -11386,14 +11813,17 @@
       const sig = shown.map((i) => `${i}:${materials[i].name}:${materials[i].color}`).join('|') + `#${ui.paint.current}`;
       if (sig === swatchSig) return;
       swatchSig = sig;
-      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" title="the material: its colour and surface">…</button>' + `<button type="button" class="pip${picking ? ' on' : ''}" title="the pipette: tap a face, its material becomes the current one (and paints on, P)" aria-label="pipette"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button>`;
-      swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), matEdit(matEditEl.hidden)));
+      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" data-dragmat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" title="the material: its colour and surface">…</button>' + `<button type="button" class="pip${picking ? ' on' : ''}" title="the pipette: tap a face, its material becomes the current one (and paints on, P)" aria-label="pipette"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button>`;
+      swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), togglePalette())); // (… : the material panel, as P)
       swatchEl.querySelector('.pip').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), armPick(!picking), picking && hudPaintMode(false), hudModes()));
       if (!matEditEl.hidden) matEditShow();
     };
     // The HUD's material setter (not the palette): every material to choose, the current one's colour (hue, saturation,
     // brightness) and surface (metal, rough, alpha, emit, soft), + a new one (a copy). Changes go where the palette's go.
-    const matEditEl = gameHudEl.querySelector('.matedit');
+    // (the setter lives in the , pipette: the material of the surface, edited on the spot; matEditFor: what choosing another does)
+    const matEditEl = Object.assign(document.createElement('div'), { className: 'matedit', hidden: true });
+    matEditEl.setAttribute('aria-label', 'The material');
+    let matEditFor = null; // { choose(i), close() }
     const ME_PROPS = [['metal', 0, 1, 0.05], ['rough', 0, 1, 0.05], ['alpha', 0, 1, 0.05], ['emit', 0, 5, 0.1], ['soft', 0, 1, 0.05]];
     let matEditSig = '';
     const matEditShow = () => {
@@ -11403,13 +11833,15 @@
       const c = hexToHsv(m.color);
       if (sig !== matEditSig || !matEditEl.firstChild) {
         matEditSig = sig;
-        matEditEl.innerHTML = `<div class="mh"><b>${m.name}</b><button type="button" data-me="new" title="a new material: a copy of this one">+</button><button type="button" data-me="close" title="close">✕</button></div>
+        matEditEl.innerHTML = `<div class="mh"><button type="button" class="mname" data-me="list" title="choose another material">${m.name} ▾</button><button type="button" data-me="new" title="a new material: a copy of this one">+</button><button type="button" data-me="close" title="close">✕</button></div>
           <div class="mall">${materials.map((x, i) => `<button type="button" data-mi="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${x.color}" title="${x.name}"></button>`).join('')}</div>
           <div class="chip" style="--c:${m.color}"></div>
           <label class="hue">hue <input type="range" data-hsv="h" min="0" max="359" step="1" value="${Math.round(c.h)}"><span>${Math.round(c.h)}</span></label>
           <label>sat <input type="range" data-hsv="s" min="0" max="1" step="0.01" value="${c.s.toFixed(2)}"><span>${c.s.toFixed(2)}</span></label>
           <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
           ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
+          <label class="mthick" title="wall thickness: 1 mm … 100 000 km, or typed (2cm, 0.5m, 50000km; 0: none)">wall <input type="range" data-thick min="0" max="1" step="0.001" value="${thickToSlider(m.thick ?? 0)}"><input type="text" data-thicktxt size="6" spellcheck="false" placeholder="0" value="${m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : ''}"></label>
+          <label class="morg" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" data-org${m.organic ? ' checked' : ''}><input type="range" data-blend min="0" max="1" step="0.05" value="${blendOf(m)}"${m.organic ? '' : ' disabled'}></span><span class="blendv">${blendOf(m).toFixed(2)}</span></label>
           <label class="mproc">shader <select data-procsel>${['--', ...PROCEDURALS].map((k) => `<option value="${k}"${(m.procedural?.kind ?? '--') === k ? ' selected' : ''}>${k}</option>`).join('')}</select><span></span></label>
           ${m.procedural ? [['seed', 0, 99, 1], VOLUME_PROCEDURALS.includes(m.procedural.kind) ? ['scale', 0.02, VOL_SCALE_MAX, 0.005] : ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(k === 'scale' ? 3 : 2)}</span></label>`; }).join('') : ''}`;
       }
@@ -11420,6 +11852,7 @@
       if (on) matEditShow();
     };
     const matEditAfter = (m) => {
+      matEditFor?.refresh?.();
       if (!paletteEl.hidden) showPalette();
       syncPalette();
       swatchSig = '';
@@ -11430,8 +11863,12 @@
       const b = e.target.closest('button');
       if (!b) return;
       e.preventDefault();
-      if (b.dataset.mi !== undefined) ((ui.paint.current = Number(b.dataset.mi)), hudPaintMode(true), (matEditSig = ''), matEditAfter(), matEditShow());
-      else if (b.dataset.me === 'close') matEdit(false);
+      if (b.dataset.mi !== undefined) {
+        matEditEl.classList.remove('choose');
+        if (matEditFor?.choose) return matEditFor.choose(Number(b.dataset.mi));
+        ((ui.paint.current = Number(b.dataset.mi)), hudPaintMode(true), (matEditSig = ''), matEditAfter(), matEditShow());
+      } else if (b.dataset.me === 'list') matEditEl.classList.toggle('choose');
+      else if (b.dataset.me === 'close') matEditFor?.close ? matEditFor.close() : matEdit(false);
 
       else if (b.dataset.me === 'new') {
         let n = materials.length;
@@ -11441,6 +11878,7 @@
         ui.paint.current = materials.length - 1;
         saveMaterial(m);
         matEditSig = '';
+        if (matEditFor?.choose) return matEditFor.choose(materials.length - 1); // (on the spot: the surface takes the new one)
         matEditAfter();
         matEditShow();
       }
@@ -11449,6 +11887,24 @@
       const el = e.target;
       const m = materials[ui.paint.current];
       if (!m || !(el instanceof HTMLInputElement)) return;
+      if (el.dataset.thicktxt !== undefined) return; // (a length typed: on change)
+      if (el.dataset.org !== undefined || el.dataset.blend !== undefined) {
+        if (el.dataset.org !== undefined) {
+          if (el.checked) m.organic = true;
+          else delete m.organic;
+          el.nextElementSibling.disabled = !el.checked;
+        } else ((m.blend = Number(el.value)), (el.closest('label').querySelector('.blendv').textContent = Number(el.value).toFixed(2)));
+        saveMaterial(m);
+        return matEditAfter(m);
+      }
+      if (el.dataset.thick !== undefined) {
+        const t = sliderToThick(Number(el.value));
+        el.nextElementSibling.value = t > 0 ? lengthText(t).replace(/\s+/g, '') : '';
+        if (t > 0) m.thick = t;
+        else delete m.thick;
+        saveMaterial(m);
+        return matEditAfter(m);
+      }
       const v = Number(el.value);
       el.nextElementSibling.textContent = el.dataset.hsv === 'h' || el.dataset.pp === 'seed' ? String(v) : v.toFixed(el.dataset.pp === 'scale' ? 3 : 2);
       if (el.dataset.prop) m[el.dataset.prop] = v;
@@ -11463,9 +11919,19 @@
       }
       matEditAfter(m);
     });
+    matEditEl.addEventListener('keydown', (e) => e.target?.dataset?.thicktxt !== undefined && e.stopPropagation(), true); // (typing a length)
     matEditEl.addEventListener('change', (e) => {
       const m = materials[ui.paint.current];
       if (!m) return;
+      if (e.target?.dataset?.thicktxt !== undefined) {
+        const t = parseLength(e.target.value.trim() === '' ? '0' : e.target.value);
+        if (t === null) return void (e.target.value = m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : '');
+        if (t > 0) m.thick = t;
+        else delete m.thick;
+        e.target.previousElementSibling.value = thickToSlider(t);
+        saveMaterial(m);
+        return matEditAfter(m);
+      }
       // the shader (a procedural surface), or -- : the plain material
       if (e.target instanceof HTMLSelectElement && e.target.dataset.procsel !== undefined) {
         const k = e.target.value;
@@ -11649,6 +12115,7 @@
       const on = hudWanted && !document.body.classList.contains('story');
       if (on !== document.body.classList.contains('hud')) hudShow(on);
     };
+    document.getElementById('uiSwitch').addEventListener('click', (e) => (e.stopPropagation(), setHud(!document.body.classList.contains('hud'))));
     const setHud = (on) => {
       hudWanted = on;
       try {
@@ -12948,6 +13415,286 @@
       e.stopImmediatePropagation();
       rulerOff();
     }, true);
+    // ---- , : wall thickness (src/thick.js). Thickness belongs to a material ("wood · 2 cm"): a face with it is a wall that
+    // thick (a closed mesh grows inward), an edge a rod, a point a ball. Outside Q, , puts a pipette on the surface under the
+    // cross: its material, its colour, its thickness (0: none); a click on them opens a field: a thickness for a material that has
+    // one changes it (wherever it is used), for one that has none makes a thick copy of it for the faces of that object that had
+    // it. bake: the object's solid as plain geometry. In Q, , gives the selection (points, edges or faces, by the mode; nothing
+    // selected: the face under the cross) a thickness, , , the whole mesh. Esc or , again closes the field.
+    const thickPop = Object.assign(document.createElement('div'), { id: 'thickPop', hidden: true });
+    thickPop.setAttribute('role', 'dialog');
+    document.body.append(thickPop);
+    let thickPopAt = null; // the world point it is pinned to (the pipette), or null (fixed on the screen)
+    let lastComma = 0;
+    const thickClose = () => {
+      thickPop.hidden = true;
+      thickPopAt = null;
+      if (matEditFor) ((matEditFor = null), matEdit(false), matEditEl.classList.remove('choose'), matEditEl.remove());
+      stage.focus?.({ preventScroll: true });
+    };
+    const thickPlace = () => {
+      if (thickPop.hidden) return;
+      const s = thickPopAt && ggScreen(thickPopAt);
+      if (thickPopAt && !s) return void (thickPop.style.visibility = 'hidden');
+      thickPop.style.visibility = '';
+      const x = s ? s.x : innerWidth / 2, y = s ? s.y : innerHeight / 2;
+      thickPop.style.left = `${Math.max(8, Math.min(innerWidth - thickPop.offsetWidth - 8, x + 14))}px`;
+      thickPop.style.top = `${Math.max(8, Math.min(innerHeight - thickPop.offsetHeight - 8, y - thickPop.offsetHeight - 10))}px`;
+    };
+    (function thickFollow() {
+      thickPlace();
+      requestAnimationFrame(thickFollow);
+    })();
+    // the material m with thickness t: an existing one if there is (its thin original, or a sibling "· t"), else a new copy
+    const thickVariant = (m, t) => {
+      const baseName = m.thick > 0 ? (m.base ?? m.name) : m.name;
+      const base = materials.find((x) => x.name === baseName) ?? m;
+      if (!(t > 0)) {
+        const thin = materials.find((x) => x.name === baseName && !(x.thick > 0));
+        if (thin) return thin;
+        const { thick: _t, base: _b, ...rest } = base;
+        let name = `${baseName} solid`;
+        for (let n = 2; materials.some((x) => x.name === name); n++) name = `${baseName} solid ${n}`;
+        const made = { ...rest, name };
+        materials.push(made);
+        saveMaterial(made);
+        return made;
+      }
+      const had = materials.find((x) => x.thick === t && (x.base === baseName || x.name === baseName));
+      if (had) return had;
+      let name = `${baseName} · ${lengthText(t)}`;
+      for (let n = 2; materials.some((x) => x.name === name); n++) name = `${baseName} · ${lengthText(t)} ${n}`;
+      const { thick: _t, base: _b, ...rest } = base;
+      const made = { ...rest, name, thick: t, base: baseName };
+      materials.push(made);
+      saveMaterial(made);
+      return made;
+    };
+    // the field: a colour chip, the material's name, the thickness; a click on the chip or the number opens the input
+    // edit: { index, choose(i) }: a click on the chip opens the material's setter on the spot (only this material; its name: choose another)
+    const thickAsk = ({ color, name, value, title, at, bake, onSet, edit }) => {
+      if (matEditFor) ((matEditFor = null), matEdit(false), matEditEl.classList.remove('choose'), matEditEl.remove());
+      thickPopAt = at ?? null;
+      thickPop.innerHTML = `<div class="tp-head">${title}</div><div class="tp-row"><button type="button" class="tp-chip" style="--c:${color}" title="set the thickness of ${name}"></button><span class="tp-name"></span><button type="button" class="tp-val" title="set the thickness">${value > 0 ? lengthText(value) : '0'}</button>${bake ? '<button type="button" class="tp-bake" title="bake: this object\'s solid as plain geometry (its thickness is no longer a parameter)">bake</button>' : ''}</div><form class="tp-form" hidden><input type="text" size="9" spellcheck="false" aria-label="thickness: 2cm, 0.5m, 50000km (0: none)" placeholder="2cm, 0.5m, 0"><button type="submit">ok</button></form><div class="tp-more"></div>`;
+      thickPop.querySelector('.tp-name').textContent = name;
+      const form = thickPop.querySelector('.tp-form');
+      const input = form.querySelector('input');
+      const open = () => ((form.hidden = false), (input.value = value > 0 ? lengthText(value).replace(/\s+/g, '') : ''), input.focus(), input.select());
+      const more = thickPop.querySelector('.tp-more');
+      const chip = thickPop.querySelector('.tp-chip');
+      const refresh = () => {
+        const m = materials[ui.paint.current];
+        if (!m) return;
+        chip.style.setProperty('--c', m.color);
+        thickPop.querySelector('.tp-name').textContent = m.name;
+        thickPop.querySelector('.tp-val').textContent = m.thick > 0 ? lengthText(m.thick) : '0';
+      };
+      const collapse = () => ((matEditFor = null), matEdit(false), matEditEl.classList.remove('choose'), matEditEl.remove(), thickPlace());
+      const expand = () => {
+        if (!edit) return open();
+        if (matEditFor) return collapse();
+        ui.paint.current = edit.index;
+        matEditFor = {
+          choose: (i) => {
+            edit.choose(i);
+            ui.paint.current = i;
+            matEditSig = '';
+            matEditShow();
+            refresh();
+          },
+          close: collapse,
+          refresh,
+        };
+        more.append(matEditEl);
+        matEdit(true);
+        thickPlace();
+      };
+      chip.addEventListener('click', expand);
+      thickPop.querySelector('.tp-val').addEventListener('click', open);
+      thickPop.querySelector('.tp-bake')?.addEventListener('click', () => (bake(), thickClose()));
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const t = parseLength(input.value.trim() === '' ? '0' : input.value);
+        if (t === null) return void (input.setCustomValidity('a length: 2cm, 0.5m, 50000km, 0'), input.reportValidity());
+        onSet(t);
+        thickClose();
+      });
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') (e.preventDefault(), thickClose());
+      });
+      thickPop.hidden = false;
+      thickPlace();
+      return open;
+    };
+    // the faces of a mesh given thickness t over their own materials (null: all of them); the edges and points likewise
+    const thickFaces = (mesh, idx, t) => ({
+      ...mesh,
+      faces: mesh.faces.map((f, i) => {
+        if (idx && !idx.has(i)) return f;
+        if (f.mat === NONE) return f;
+        const m = materials.find((x) => x.name === f.mat) ?? materials[ui.paint.current];
+        const v = thickVariant(m, t);
+        return { ...f, mat: v.name, color: v.color };
+      }),
+    });
+    const bakeObj = (obj) => {
+      if (isFixed(obj)) return fixedNote(obj);
+      const solid = (name) => {
+        const m = materials.find((x) => x.name === name);
+        return m ? thickVariant(m, 0).name : name;
+      };
+      const before = obj.mesh, inst0 = obj.inst;
+      const baked = bakeThick(obj.mesh, paletteMap, solid);
+      if (obj.inst) delete obj.inst;
+      history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
+      syncPalette();
+      change(obj, baked);
+      redraw();
+      noteObj(`${obj.name}: baked, ${baked.faces.length} faces`);
+    };
+    // what had material `from` on an object (faces, edges, points) gets `to` (one undo step) -> to's name
+    const swapMat = (obj, from, to) => {
+      if (!to || to.name === from) return from;
+      if (isFixed(obj)) return (fixedNote(obj), from);
+      const o = live(obj) ?? obj;
+      const before = o.mesh, inst0 = o.inst;
+      if (o.inst) delete o.inst;
+      history.push(() => has(o) && (change(o, before), inst0 && ((live(o) ?? o).inst = inst0)));
+      const sw = (x) => (x.mat === from ? { ...x, mat: to.name, ...(x.color !== undefined ? { color: to.color } : {}) } : x);
+      const m = o.mesh;
+      change(o, { ...m, faces: m.faces.map(sw), ...(m.edges ? { edges: m.edges.map(sw) } : {}), ...(m.points ? { points: m.points.map(sw) } : {}) });
+      redraw();
+      return to.name;
+    };
+    // outside Q: the pipette
+    const thickPipette = () => {
+      if (!hit) return noteObj('aim the cross at a surface: , shows its material and thickness');
+      const obj = owner(hit.face);
+      if (!obj) return;
+      const face = scene.faces[hit.face];
+      const m = materials.find((x) => x.name === face?.mat);
+      const t = m?.thick > 0 ? m.thick : 0;
+      let cur = m?.name;
+      const open = thickAsk({
+        title: `${obj.name}${m?.base ? ` · ${m.base}` : ''}`,
+        color: m?.color ?? face?.color ?? '#c8c8c8',
+        name: m?.name ?? face?.color ?? 'no material',
+        value: t,
+        at: [...hit.point],
+        bake: needsThick(obj.mesh, paletteMap) && !viewOnly ? () => bakeObj(obj) : null,
+        // the chip: this material's setter on the spot; choosing another one gives it to what had this one on the object
+        edit: m && !viewOnly ? { index: materials.indexOf(m), choose: (i) => (cur = swapMat(obj, cur, materials[i])) } : null,
+        onSet: (v) => {
+          if (viewOnly) return;
+          if (t > 0 && m) {
+            // a thick material: its thickness changes wherever it is used
+            const was = m.thick;
+            history.push(() => ((m.thick = was), saveMaterial(m), syncPalette(), redraw()));
+            if (v > 0) m.thick = v;
+            else delete m.thick;
+            saveMaterial(m);
+            syncPalette();
+            redraw();
+            return noteObj(`${m.name}: ${v > 0 ? lengthText(v) : 'no thickness'} wherever it is used`);
+          }
+          if (!(v > 0)) return;
+          if (isFixed(obj)) return fixedNote(obj);
+          // a thin one: a thick copy of it, for this object's faces that had it
+          const name = face?.mat;
+          const idx = new Set(obj.mesh.faces.flatMap((f, i) => ((name !== undefined ? f.mat === name : f.color === face?.color) ? [i] : [])));
+          const before = obj.mesh, inst0 = obj.inst;
+          if (obj.inst) delete obj.inst;
+          history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
+          const next = thickFaces(obj.mesh, idx, v);
+          syncPalette();
+          change(obj, next);
+          redraw();
+          noteObj(`${obj.name}: ${idx.size} face${idx.size === 1 ? '' : 's'} ${lengthText(v)} thick (${next.faces[[...idx][0]]?.mat})`);
+        },
+      });
+      return open;
+    };
+    // in Q: the selection, or with , , the whole mesh
+    const thickInQ = (whole) => {
+      const obj = editing;
+      const mesh = obj.mesh;
+      const kind = sel.items.length && !whole ? sel.kind : ui.edit.mode === 'vertex' || ui.edit.mode === 'edge' ? ui.edit.mode : 'face';
+      let items;
+      if (whole) items = kind === 'vertex' ? mesh.positions.map((_, i) => i) : kind === 'edge' ? faceEdges(mesh) : mesh.faces.map((_, i) => i);
+      else if (sel.items.length) {
+        if (kind === 'face') {
+          const keys = new Set(sel.items.map((k) => k.join(',')));
+          items = mesh.faces.flatMap((f, i) => (keys.has(faceKey(f).join(',')) ? [i] : []));
+        } else items = sel.items;
+      } else {
+        const w = ownerOf(obj);
+        const fi = hit && owner(hit.face) === obj ? localFace(w, hit.face) : -1;
+        items = fi >= 0 ? [fi] : [];
+      }
+      if (!items.length) return noteEdit('select points (1), edges (2) or faces (3), or aim at a face: , gives them a thickness; , , the whole mesh');
+      const first = kind === 'vertex' ? mesh.points?.find((p) => p.v === items[0])?.mat : kind === 'edge' ? mesh.edges?.find((e) => edgeKey(...e.v) === edgeKey(...items[0]))?.mat : mesh.faces[items[0]]?.mat;
+      const m = materials.find((x) => x.name === first) ?? materials[ui.paint.current];
+      const what = `${items.length} ${kind === 'vertex' ? 'point' : kind === 'edge' ? 'edge' : 'face'}${items.length === 1 ? '' : 's'}${whole ? ' (all)' : ''}`;
+      const open = thickAsk({
+        title: `${obj.name}: ${what}`,
+        color: m.color,
+        name: m.name,
+        value: m.thick > 0 ? m.thick : 0,
+        at: null,
+        edit: {
+          index: materials.indexOf(m),
+          choose: (i) => {
+            const to = materials[i];
+            const before = obj.mesh;
+            history.push(() => has(obj) && change(obj, before));
+            const idx = new Set(items);
+            const next = kind === 'face' ? { ...obj.mesh, faces: obj.mesh.faces.map((f, k) => (idx.has(k) ? { ...f, mat: to.name, color: to.color } : f)) } : setElementMats(obj.mesh, kind, items, () => to.name);
+            change(obj, next);
+            redraw();
+          },
+        },
+        onSet: (v) => {
+          if (isFixed(obj)) return fixedNote(obj);
+          const before = obj.mesh;
+          history.push(() => has(obj) && change(obj, before));
+          // points and edges take the thickness over their own material, or the palette's when they have none
+          const matOf = (name) => thickVariant(materials.find((x) => x.name === name && name !== NONE) ?? materials[ui.paint.current], v).name;
+          const next = kind === 'face' ? thickFaces(mesh, new Set(items), v) : setElementMats(mesh, kind, items, matOf);
+          syncPalette();
+          change(obj, next);
+          redraw();
+          noteEdit(`${what}: ${v > 0 ? lengthText(v) : 'no thickness'}`);
+        },
+      });
+      open();
+    };
+    const thickKey = () => {
+      if (viewOnly && editing) return;
+      const now = performance.now();
+      const twice = now - lastComma < 400;
+      lastComma = now;
+      if (!thickPop.hidden && !twice) return thickClose(); // (, again closes it)
+      if (editing) return thickInQ(twice);
+      thickPipette();
+    };
+    // Esc closes the field before anything else Esc does
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || thickPop.hidden) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      thickClose();
+    }, true);
+    // the HUD's and the palette's paint in Q on points and edges: their material (∅: none)
+    const paintElements = (obj, kind, items) => {
+      const m = materials[ui.paint.current];
+      const before = obj.mesh;
+      history.push(() => has(obj) && change(obj, before));
+      change(obj, setElementMats(obj.mesh, kind, items, () => m.name));
+      redraw();
+      noteEdit(`${items.length} ${kind === 'vertex' ? 'point' : 'edge'}${items.length === 1 ? '' : 's'}: ${m.name === NONE ? 'no material' : m.name}`);
+    };
+    globalThis.__thick = { key: thickKey, variant: (name, t) => thickVariant(materials.find((x) => x.name === name), t).name, pop: () => (thickPop.hidden ? null : thickPop.textContent) }; // (the tests)
     // \ (ű on a Hungarian keyboard): the other gizmo; with the free one out, x y z lock the dot's move to that axis (again: free)
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || editing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '') || e.target?.isContentEditable) return;
@@ -13711,7 +14458,6 @@
     let appBuilt = false;
     const setApp = (on) => {
       document.body.classList.toggle('pwa', on);
-      document.getElementById('palHint').hidden = on; // no help text on the palette in the app
       if (on) ui.view.edges = false; // no E button on the pad: start without the edge and point clutter
       if (on && !appBuilt) ((appBuilt = true), buildApp());
       redraw();
@@ -13753,6 +14499,7 @@
       j: { cap: 'J', sub: 'pose', cat: 'red', text: 'Pose mode on the figure under the cross (or the target): 1 rest, 2 T, 3 wave, 4 sit, 5 phone, 6 walk, 7 run; Enter keeps the pose (one U takes it back), J or Esc leaves and the figure goes back as it was.' },
       h: { cap: 'H', sub: 'human', cat: 'red', text: 'Shift+H: a random human on the surface under the cross (in front of the camera over empty space), with the standing gg gizmo on it to put it where it goes (with or without the HUD); Ctrl+D then puts another random human beside it.' },
       ';': { cap: ';', sub: 'freeze', title: '; (é on a Hungarian keyboard)', cat: 'teal', text: 'Freeze: everything that moves stands still (flying, orbiting, dragging the view), so the cursor can work. The speed is kept; the key again carries on with it.' },
+      ',': { cap: ',', sub: 'wall', cat: 'teal', text: 'Wall thickness: a pipette on the surface under the cross shows its material and thickness (0: none); a click on them sets it (a thin material gets a thick copy, "wood · 2 cm"; a thick one changes wherever it is used); bake makes the object plain geometry.', edit: 'Wall thickness for the selection (points: balls, edges: rods, faces: walls; nothing selected: the face under the cross); , , for the whole mesh.' },
       k: { cap: 'K', sub: 'ruler', cat: 'teal', text: 'Ruler: a measuring rod from the surface under the cross; drag an end and it sticks to the surface under the pointer (off the surfaces it moves across the view), drag the rod to move it. Its scale and length always face you. With a target (T) the target\'s size along x, y and z shows too. K or Esc puts it away.' },
       l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
       enter: { cap: 'Enter', sub: 'find', cat: 'teal', w: 2.2, title: 'Enter', text: 'Find: a box in the middle of the screen, type a name, Enter targets it. / starts a command: /l (load) searches the scene list.', edit: 'Saw: cuts along the marked plane. Shift+Enter: the find / command box in the edit mode too.' },
@@ -13762,7 +14509,7 @@
       x: { cap: 'X', sub: 'del', cat: 'red', text: 'Shift+X deletes the object under the cross, in every mode; a group goes whole (U brings it back). Alone, during G / S / R, X locks the axis to x.', edit: 'Shift+X deletes the selected points, lines or faces (a point takes its faces, a line the faces on it); with nothing selected, the object under the cross. During G / S: locks the axis to x.' },
       c: { cap: 'C', sub: 'glow', cat: 'teal', text: 'Glow: emitting materials light their surroundings as local lights (no shadows). With the light off, only they light the scene.' },
       v: { cap: 'V', sub: 'bar', cat: 'red', text: 'Spider bar: joins two surface points with a thin bar; on the same surface the bars chain, each end starting the next (V, V, V…). In a star map (starship): a star line, a light yellow glowing bar from the centre of one object to the centre of another (V on the first, V on the second); the sky group\'s lines switch shows or hides them.', edit: 'In the lathe (6): puts a contour point on the face plane. Sketches a line from point to point on the surface (sketch mode, 5; Enter then makes faces and lines of the drawing). In saw mode (4): puts a saw point (two on one face: a cut square to it; three: a cut through the triangle).' },
-      7: { cap: '7', sub: 'store', cat: 'teal', text: 'Open or close the store: a second 3D view on the left (a third of the width) with the loose objects (timber stock). The keys go to the view the pointer is over. In the store: target one (T) and press M, and it becomes the model M puts down in the build view.' },
+      7: { cap: '7', sub: 'free', cat: 'free', text: 'Free (in VV: straight lines or free hand; posing: run).' },
       n: { cap: 'N', sub: 'smooth', cat: 'teal', text: 'Smooth shading: faces that meet at a shallow angle share their normals.' },
       m: { cap: 'M', sub: 'place', cat: 'red', text: 'Puts a prism down at the cross (or shoots one into empty space).', solo: 'In isolated mode the prism is a bullet: where it lands it carves A−B out of the surface; if it misses it disappears.' },
       arrowleft: { cap: '←', sub: '', cat: 'cream', title: 'Arrow left', text: 'Rotate the view left, in steps.' },
@@ -13928,7 +14675,7 @@
     // the scene as a file. Instances that are still instances (fitInst) are written as scene format v2: the shape once in
     // `prototypes`, one short record per object; { plain: true } writes every object as a mesh (v1, for the workshop's MCP).
     const sceneFile = (name, { plain = false } = {}) => {
-      const used = new Set(allObjects().flatMap((o) => o.mesh.faces.map((f) => f.mat)).filter(Boolean));
+      const used = new Set(allObjects().flatMap((o) => [...o.mesh.faces, ...(o.mesh.edges ?? []), ...(o.mesh.points ?? [])].map((f) => f.mat)).filter(Boolean));
       const protos = new Map(); // key -> prototype
       const instOut = (o) => {
         const i = o.inst;
@@ -13987,7 +14734,7 @@
       const name = nameOrDate();
       try {
         const all = readSaved();
-        all[name] = sceneFile(name);
+        all[name] = packScene(sceneFile(name)); // (v3: compact)
         localStorage.setItem(SAVED_KEY, JSON.stringify(all));
         nameEl.value = name;
         showSaved();
@@ -14010,7 +14757,7 @@
     document.getElementById('sceneDown').addEventListener('click', () => {
       if (!allObjects().length && !vvSaved()) return sceneNote('nothing to save: the scene is empty'); // (a VV sketch alone is saved too)
       const name = nameOrDate();
-      handOver(`${name.replace(/[^\w.-]+/g, '-')}.3draft`, JSON.stringify(sceneFile(name))); // (in a chat app or another page: handed to it)
+      handOver(`${name.replace(/[^\w.-]+/g, '-')}.3draft`, JSON.stringify(packScene(sceneFile(name)))); // (format v3: each material once per mesh) // (in a chat app or another page: handed to it)
     });
     // ---- svg export (the svg button): the view as one SVG picture, or an animated SVG: a turntable round the middle (from / to
     // in degrees), or a part of the loaded story's timeline (from / to in seconds). Every frame is drawn by renderView, as
@@ -14934,9 +15681,52 @@
           setHud(!off);
           return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
         } },
-        { names: ['store'], hint: 'the store beside the build (7); again: back', run: () => (STORE_OFF ? 'the store is off here' : (toggleStore(), document.body.classList.contains('split') ? 'store: open' : 'store: closed')) },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
-        { names: ['mat', 'material'], hint: 'choose the material (M, the new shapes and painting use it)', choices: () => materials.map((m, i) => ({ label: m.name, value: i, sw: m.color, right: i === ui.paint.current ? 'now' : '' })), run: (a) => {
+        { names: ['plot'], hint: 'a plot as a material: a new one with sample data (JSON / CSV: edit it in the panel), on the face under the cross (2D) or the whole object (3D); off: the current material is plain again', choices: () => [...PLOT_TYPES.map((t) => ({ label: t, value: t, cat: PLOT_TYPES_3D.includes(t) ? '3D: inside the box' : '2D: on a face' })), { label: 'off', value: 'off', cat: 'the current material' }], run: (a) => {
+          const type = String(a ?? '').trim().toLowerCase();
+          if (type === 'off') {
+            const m = materials[ui.paint.current];
+            if (!m?.plot) return `${m?.name ?? 'the material'} has no plot`;
+            delete m.plot;
+            saveMaterial(m);
+            syncPalette();
+            if (!paletteEl.hidden) showPalette();
+            return `${m.name}: no plot`;
+          }
+          if (!PLOT_TYPES.includes(type)) throw new Error(`/plot ${PLOT_TYPES.join(' | ')} | off`);
+          const three = PLOT_TYPES_3D.includes(type);
+          let n = 1;
+          while (materials.some((m) => m.name === `plot-${type}${n > 1 ? `-${n}` : ''}`)) n++;
+          const m = { name: `plot-${type}${n > 1 ? `-${n}` : ''}`, color: three ? '#2b2f36' : '#f4f1ea', metal: 0, rough: 0.9, alpha: 1, emit: 0, plot: samplePlot(type) };
+          materials.push(m);
+          ui.paint.current = materials.length - 1;
+          saveMaterial(m);
+          syncPalette();
+          const o = hit && owner(hit.face);
+          if (o && !viewOnly) paintFaces(o, three ? null : [hit.face], { only: true });
+          paletteEl.hidden || showPalette();
+          return o ? `${m.name} on ${three ? 'the whole object' : 'the face under the cross'} (its data: P, the plot field)` : `${m.name}: paint it on a face (2D: ${PLOT_TYPES.filter((t) => !PLOT_TYPES_3D.includes(t)).join(', ')}) or a box (3D)`;
+        } },
+        { names: ['mat', 'material'], hint: 'choose the material (M, the new shapes and painting use it); url-on / url-off, shader-on / shader-off: those rows of the material panel', choices: () => [
+          ...['url', 'shader'].flatMap((k) => ['on', 'off'].map((v) => ({ label: `${k}-${v}`, value: `${k}-${v}`, cat: 'the panel', right: paletteEl.classList.contains(k) === (v === 'on') ? 'now' : '' }))),
+          ...materials.map((m, i) => ({ label: m.name, value: i, sw: m.color, right: i === ui.paint.current ? 'now' : '' })),
+        ], run: (a) => {
+          const row = /^\s*(url|shader)-(on|off)\s*$/i.exec(String(a ?? ''));
+          if (row) {
+            const k = row[1].toLowerCase(), on = row[2].toLowerCase() === 'on';
+            paletteEl.classList.toggle(k, on);
+            try {
+              const st = JSON.parse(localStorage.getItem('3draft.matRows') || '{}');
+              st[k] = on;
+              localStorage.setItem('3draft.matRows', JSON.stringify(st));
+            } catch {}
+            return `the material panel: ${k} ${on ? 'on' : 'off'}`;
+          }
+          if (!materials[Number(a)]) {
+            const i = materials.findIndex((m) => m.name === String(a).trim());
+            if (i < 0) throw new Error('a material, or url-on, url-off, shader-on, shader-off');
+            a = i;
+          }
           ui.paint.current = Number(a);
           return `material: ${mat().name}`;
         } },
@@ -15067,7 +15857,8 @@
     if (new URLSearchParams(location.search).has('debug')) {
       globalThis.__3draft = {
         load: (data) => applyScene(data),
-        sceneFile: (name = 'test') => sceneFile(name), // what save / f↓ write
+        sceneFile: (name = 'test') => sceneFile(name), // what save / f↓ write, before packing (packScene: the v3 file)
+        sceneFileV3: (name = 'test') => packScene(sceneFile(name)),
         loadScene: (data, replace = true) => loadScene(data, replace), // as the scene list / f↑ does (prototypes, characters)
         pickFault: () => (picker.worker?.postMessage({ type: 'pick', ver: picker.ver, cam: null, x: 0, y: 0, cull: true, key: 'fault' }), Boolean(picker.worker)), // (a test: a broken question)
         story: () => (story ? { title: story.doc.metadata.title, t: story.t, durationMs: story.doc.timeline.durationMs, index: story.index, total: story.doc.tracks.construction.steps.length, objects: story.count, playing: story.playing, cutaway: story.cutaway, focus: story.focus, animationChannels: story.doc.tracks.animation?.channels.length ?? 0, bones: storySkin ? Array.from(storySkin.bones) : null } : null),
@@ -15118,6 +15909,9 @@
         gizmo: () => gg && { ids: [...gg.ids], free: Boolean(gg.free), tool: gg.tool, alt: ggAltSticky, handles: ggHandles.map((h) => ({ kind: h.kind, k: h.k, pts: h.pts })) }, // the gg gizmo's handles on screen (page pixels)
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
+        paintWhole: (name, obj = 0) => ((ui.paint.current = materials.findIndex((m) => m.name === name)), paintFaces(owners[obj].obj, null), { edges: owners[obj].obj.mesh.edges?.length ?? 0, points: owners[obj].obj.mesh.points?.length ?? 0, faceMats: [...new Set(owners[obj].obj.mesh.faces.map((f) => f.mat))] }), // (the tests: paint a whole object)
+        matMode: () => (matModeEl.hidden ? '' : matModeEl.querySelector('b').textContent),
+        thick: () => ({ sceneFaces: scene.faces.length, pickFaces: pickTarget().mesh.faces.length, organic: organicWorker ? 'worker' : organicWorker === null ? 'here' : 'none', pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
@@ -15128,6 +15922,8 @@
         centerOf: (name) => { const P = allObjects().find((o) => o.name === name).mesh.positions; return P.reduce((t, q) => t.map((v, k) => v + q[k] / P.length), [0, 0, 0]); },
         pointOf: (name, i) => [...allObjects().find((o) => o.name === name).mesh.positions[i]],
         sizeOf: (name) => { const m = allObjects().find((o) => o.name === name).mesh; let vol = 0; for (const f of m.faces) for (let i = 2; i < f.v.length; i++) vol += vdot(m.positions[f.v[0]], vcross(m.positions[f.v[i - 1]], m.positions[f.v[i]])) / 6; return { volume: Math.abs(vol) }; },
+        pickInEdit: (kind, items) => ((ui.edit.mode = kind), (sel = { kind, items }), showBar(), sel.items.length), // (the tests: pick in Q)
+        screenOfPoint: (i) => { if (!editing || !gcam) return null; const a = project(gcam, editing.mesh.positions[i]); return { x: a.x + drawing.left, y: a.y + drawing.top, depth: a.depth }; },
         edit: () => ({ mode: ui.edit.mode, sel: { kind: sel.kind, n: sel.items.length }, xf: xf ? { kind: xf.kind, lock: xf.lock, typed: xf.typed, place: Boolean(xf.place) } : null, editing: editing?.name ?? null, bench: Boolean(bench), wire: editing?.wire?.length ?? 0, lines: editing?.lines?.length ?? 0 }),
         // screen position (stage pixels) of a point on the edited object: its face centre / vertex / edge middle
         screen: (kind, i) => {
@@ -15184,7 +15980,7 @@
         if (!pm?.name) continue;
         let m = materials.find((x) => x.name === pm.name);
         if (!m) ((m = { ...pm }), materials.push(m), (palChanged = true));
-        for (const k of ['url', 'scene', 'image', 'color']) {
+        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable', 'plot']) {
           if (pm[k] === undefined ? k !== 'color' && m[k] !== undefined : m[k] !== pm[k]) {
             if (pm[k] === undefined) delete m[k];
             else m[k] = pm[k];
@@ -18885,7 +19681,7 @@
       if (space()) return; // (in a star map nothing of the workshop is kept: the universe is no workpiece)
       try {
         const all = readSaved();
-        all['vr workshop'] = sceneFile('vr workshop');
+        all['vr workshop'] = packScene(sceneFile('vr workshop'));
         localStorage.setItem(SAVED_KEY, JSON.stringify(all));
         showSaved();
         xrLog('workshop: saved as "vr workshop"');
@@ -19028,7 +19824,6 @@
     setTimeout(xrAutoOffer, 0);
     if (!navigator.xr) xrSay('no WebXR in this browser');
 
-    if (EMBED) seedStore();
     // the starting scene is the deep sky (?empty starts with nothing; a recording to play, a show or an artifact keep their own start)
     let startScene = null;
     // ?scene=<a value of the + scene list> starts with that one instead (deepsky, stars, sky:trappist-1, story:…; sky.md links here)

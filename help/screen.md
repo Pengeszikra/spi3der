@@ -8,7 +8,7 @@ The program starts with the **HUD** over the view (the round keys, the two stick
 - **Middle:** the 3D view, full screen. The **cross** follows the surface under the pointer; most keys act on what is under it.
 - **Bottom (desktop):** the console. Its panels are `make`, `view`, `scene`, `sys`; in edit mode `make` and `scene` are replaced by `edit`.
 - **Side panel:** the material palette (**P**) and this help (**?**) open on the right, one at a time. **Esc** closes it.
-- **Phone:** no console; the fly pad has the keys, **⏎** (top right) opens the Enter box: `/load` a scene, `/store` the store (on the phone it takes the top part of the screen), `/hud` the HUD.
+- **Phone:** no console; the fly pad has the keys, **⏎** (top right) opens the Enter box: `/load` a scene, `/hud` the HUD.
 
 ## Console
 
@@ -23,10 +23,6 @@ Delete the object under the cross (X)
 ### Target
 
 Target the object under the cross (T)
-
-### Store / Build
-
-Open / close the store (7)
 
 ### Edges
 
@@ -88,3 +84,7 @@ The **mouse wheel** does not zoom (fly or orbit closer instead); **=** (the **ó
 
 ## Leaving by accident
 Once there is anything in the scene (or anything to undo), closing the tab, reloading or typing another address makes the browser ask first. The back button, the back swipe and the phone's back key need pressing **twice within two seconds** (the first one only says "back again to leave"), and a sideways swipe on a trackpad does not page back.
+
+**plot** and **organic**: states, like Q and 0: with the HUD they are chips in its row of states (top left), without it the **mode** field of the info line at the bottom. **plot** when the chosen material, or the object under the cross, draws a plot; **organic** when the edited object, the one under the cross or the chosen material has an organic body.
+
+No help text sits in the middle of the screen: in Q what happened (or why a key did nothing) is written in the info line at the bottom.

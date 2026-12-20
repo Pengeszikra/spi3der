@@ -1,6 +1,6 @@
 {
   "name": "spi3der",
-  "version": "26.12.18002",
+  "version": "26.12.20001",
   "description": "Browser-native 3D scene building, WebXR and ViRtuSH, based on 3Draft",
   "brand": {
     "repo": "Pengeszikra/spi3der",
@@ -34,7 +34,7 @@
     "start": "node bin/spi3der.mjs",
     "term": "node bin/spider-term.mjs",
     "docs": "node scripts/docs-page.mjs",
-    "test": "node tests/math.mjs && node tests/bevel.mjs && node tests/skills.mjs && node tests/smoke.mjs && node tests/instance.mjs && node tests/groups.mjs && node tests/characters.mjs && node tests/vv.mjs && node tests/materials.mjs && node tests/svg-export.mjs && node tests/state.mjs && node tests/term.mjs && node vscode/test.mjs && node tests/md.mjs && node tests/headless.mjs && node tests/metric.mjs && node tests/groups-ui.mjs && node tests/area.mjs",
+    "test": "node tests/math.mjs && node tests/bevel.mjs && node tests/skills.mjs && node tests/smoke.mjs && node tests/instance.mjs && node tests/groups.mjs && node tests/characters.mjs && node tests/vv.mjs && node tests/materials.mjs && node tests/svg-export.mjs && node tests/state.mjs && node tests/term.mjs && node vscode/test.mjs && node tests/md.mjs && node tests/headless.mjs && node tests/metric.mjs && node tests/groups-ui.mjs && node tests/area.mjs && node tests/thick.mjs && node tests/thick-mcp.mjs && node tests/plot.mjs && node tests/scene-pack.mjs",
     "test:all": "node scripts/test-all.mjs",
     "bump": "node scripts/bump.mjs",
     "workshop": "node bin/workshop.mjs",
@@ -46,7 +46,8 @@
     "transfer": "node scripts/transfer.mjs",
     "brand": "node scripts/transfer.mjs --brand",
     "test:import": "node tests/import.mjs && node tests/import-mcp.mjs && node tests/import-ui.mjs",
-    "test:vv-browser": "node tests/vv-browser.mjs"
+    "test:vv-browser": "node tests/vv-browser.mjs",
+    "build:organic": "node scripts/build-organic.mjs"
   },
   "files": [
     "api/",

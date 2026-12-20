@@ -39,6 +39,7 @@ Never call the internal widget tools yourself: `workshop_poll`, `workshop_publis
 - Use `place_on` to set an object onto a surface, `connect` + `move_joint` for hinges, rails and pivots, `boolean` for cuts, `inspect` / `list` / `sense` to check results instead of guessing.
 - Ready-made models: `list_assets` shows the free libraries' file list (packs, categories), `search_assets` searches them, and an `import_asset` step places one (the same model again becomes an instance copy). A real place: the `area` tool (`place: "Pomáz 2km"`) makes its terrain, roads and buildings from open data and gives the link that opens it in the editor.
 - The look of the view is a step too: `view { studio, light, edges, smooth, glow }` (true / false each) sets the editor's view switches, e.g. `studio: false` for one fixed sun instead of the studio light, `edges: true` to show the edge lines. Set only what the user asks for.
+- Materials do more than colour: `material { thickness: "8cm" }` makes its faces solid walls, its edges rods and its points balls (`add_mesh` takes `edges` / `points` with materials; `thicken`, `bake_thickness`); `organic: true, blend` melts those rods and balls into one smooth body (a creature or a branch on a skeleton); `plot: { type, data | csv | grid, x, y, z, title }` draws data on the faces (line, scatter, bar, area) or inside a painted box (scatter3d, line3d, surface, bars3d); `pickable: false` lets the pointer see through it.
 - Work in small batches of steps and check the result between batches.
 
 ## Modeling quality

@@ -2,7 +2,7 @@
 
 ### M
 
-Put a prism down at the cross (over empty space it is shot out and flies), or a copy of the model chosen in the store
+Put a prism down at the cross (over empty space it is shot out and flies), or a copy of the model taken with Shift+M
 
 ### Shift+X
 
@@ -44,6 +44,39 @@ Pose mode on the figure under the cross or the target (see Pose mode)
 
 Text: on the face under the cross, or in front of the camera (see **Text** below)
 
+### ,
+
+Wall thickness. A thickness belongs to a **material** (`wall` in the palette and in the HUD's material setter: a slider from 1 mm to 100 000 km, or typed: `2cm`, `0.5m`, `50000km`; 0: none). A face with such a material is a **wall** that thick: in a closed model it grows **inward** (the outside stays what you modelled), on an open surface it is centred; where a wall ends, a rim closes it, and at the corners every wall keeps its own thickness. An **edge** with a material is a **rod** of that radius (a joint of rods gets a ball, a free end is flat), a **point** with a material a **ball** of that radius. Edges and points have no material unless given one; with a material but no thickness they are drawn as lines and small crosses. The material **∅** (the last swatch) hides what has it: a face, an edge or a point with ∅ is not there (helper geometry, seen faintly in Q).
+
+Outside Q, **,** puts a pipette on the surface under the cross: its material, its colour and its thickness (0: none). A click on the colour opens that one material's setter right there (colour, metal, rough, alpha, glow, soft, wall); a click on its name in the setter lists the materials: the chosen one goes to what had this one on the object (in Q: to the selection). A click on the number opens a field: for a material that has a thickness it changes that material, wherever it is used; for one that has none it makes a thick copy (`wood · 2 cm`) for this object's faces that had it. **bake** makes the object's solid plain geometry (its thickness is no longer a parameter; U brings it back).
+
+In **Q** you edit the thin model itself, and **,** gives the selection a thickness (by the mode: points with **1**, edges with **2**, faces with **3**; nothing selected: the face under the cross); **, ,** the whole mesh. The HUD's paint gives selected points and edges a material too (∅: none). Outside Q the view, the cross and the pipette see the solid.
+
+**Organic.** Under *wall* the material has an *organic* switch and a slider. Switched on, the material's rods and balls (the edges and points made of it) are not built one by one but melt into one smooth body; the slider is how far they flow into each other (0: they just merge, 1: thick webs between them). So a few points and edges become a creature, a branch or a blob of clay, and Q still edits the thin skeleton. An organic material does not go onto faces: painted on a face (ctrl+click, a swatch) it goes onto that face's edges and corners; ctrl+double click: the whole object's skeleton. In Q, with points (1) or edges (2) picked, any material, organic or not, goes onto just those. The grid of the body is filled by a small HEXAW kernel (`src/organic/field.hexaw`). The bake button makes it plain geometry. Over MCP: `material { organic: true, blend: 0.6 }`, then edges and points with that material (`add_mesh`, `thicken`).
+
+## Plots (a material that draws data)
+
+A material can carry a **plot**: its data, as JSON or CSV, drawn as geometry (sharp from any distance, bakeable), the numbers and names written facing you (as the K ruler's).
+
+- **2D** (`line`, `scatter`, `bar`, `area`): on every face of that material; the face is the paper (a wall, a board, a lid). x runs along its most level edge, y across it (upward on a wall).
+- **3D** (`scatter3d`, `line3d`, `surface`, `bars3d`): inside the box the material's faces make (paint a whole box with it; its faces are not drawn): data x along X, y along Z, z up; a floor and two back walls carry the grid.
+
+`/plot surface` (or any type) makes a new material with sample data and puts it on the face under the cross (3D: the whole object); `/plot off` makes the selected material plain again. Its data is in the panel (**P**), in the **plot** field (JSON, read when you leave it, or Ctrl+Enter):
+
+```json
+{ "type": "line", "title": "sin", "x": { "label": "t" }, "y": { "type": "linear", "range": [-1, 1] },
+  "data": [[0, 0], [1, 0.84], [2, 0.91], [3, 0.14]] }
+```
+
+- data: `[[x, y(, z)], …]`, `[{ "x": …, "y": … }, …]`, `{ "x": […], "y": […] }`, or `"csv": "month,visits\njan,12\nfeb,15"` (a header row; `"x": { "field": "month" }` picks a column); `"grid": [[z, …], …]` for `surface` and `bars3d` (rows along y; x and y from their ranges).
+- `series: [{ "name", "type", "data" | "csv" | "grid", "color" }]`: several in one plot (a legend from their names).
+- axes `x`, `y`, `z`: `type` `linear` | `log` | `category` (text values are categories by themselves), `range: [min, max]` (default: the data's, rounded), `label`.
+- `title`, `color` (the data), `ink` (the axes), `width` (a line), `size` (a dot), `colormap`: `viridis` (3D: colour by height) | `none`.
+
+A plot small on the screen leaves its small print out (first the numbers, then the names), so a room full of charts stays readable.
+
+**Over MCP** the AI does the same: the `material` step takes a `plot` (as above) and a `thickness` ("2cm"), `thicken` is the `,` key (faces, edges, points of an object), `add_mesh` takes `edges` and `points` with materials (a frame of rods needs no faces), `bake_thickness` is the bake button, and `render` draws the solid.
+
 ### K
 
 The ruler: a measuring rod from the surface under the cross, its length in the middle. Drag an end: over a surface it sticks to it (as the gg gizmo's dot), over empty space it moves across the view. Drag the rod to move it whole. It always faces you: the scale is on its upper side and the numbers stand upright whichever way it lies; the zero mark names the unit. With a target (T), the target's size along x, y and z shows too, on the edges of its box (a group: the whole group). K again or Esc puts it away (`/ruler`)
@@ -64,21 +97,17 @@ Paint the face under the cross; Ctrl+double click paints the whole object
 
 With the palette open: no click, every face the pointer passes over takes the selected material (edit mode too). One stroke is one undo step
 
-### 7
-
-Open / close the store (second 3D view on the left)
-
 ### G G
 
-**Place mode** (G twice quickly on an object): the object **floats** in front of the eye under the pointer (the pointer sees through it), its foot being the point of its bounding box opposite the point you grabbed. A **click sticks** it to the surface under the pointer: its foot goes there, its up turns to the normal, and as you move it slides over the surfaces following them (round a ball too). **Another click unsticks** it: it floats again, choose a new target. A press on empty space (nothing there to stick to) turns the view as always. **G R S** work all along (R turns it round its foot, S sizes it from there; **X Y Z**, a number), a click takes them. **Ctrl+D** leaves it where it is and a copy floats on. **Esc** takes back the last step (the last click or G R S; with none left it goes back where it was, a new copy goes away), **Enter** keeps it (one U step). **In the store** G G picks the model: move to the build and a copy of it floats there, to be stuck down the same way
+**Place mode** (G twice quickly on an object): the object **floats** in front of the eye under the pointer (the pointer sees through it), its foot being the point of its bounding box opposite the point you grabbed. A **click sticks** it to the surface under the pointer: its foot goes there, its up turns to the normal, and as you move it slides over the surfaces following them (round a ball too). **Another click unsticks** it: it floats again, choose a new target. A press on empty space (nothing there to stick to) turns the view as always. **G R S** work all along (R turns it round its foot, S sizes it from there; **X Y Z**, a number), a click takes them. **Ctrl+D** leaves it where it is and a copy floats on. **Esc** takes back the last step (the last click or G R S; with none left it goes back where it was, a new copy goes away), **Enter** keeps it (one U step).
 
 ## Materials (the palette)
 
-Click a swatch to select it. The sliders change **metal**, **rough**, **alpha**, **emit** and **soft** of the selected material. Pick a colour with the square and the hue slider, or type a hex value, then **+ new** makes a new material from it. **pick** takes the material of the next surface you click.
+**P** opens the panel (with the HUD too: the same one, its **…**), a box on the right. Its top row stays while the rest scrolls: the **pipette** (the material of the next surface you click), the selected material's name and **✕**. Click a swatch to select it; the last square, **+**, adds a new material (a copy of the selected one). The sliders change **metal**, **rough**, **alpha**, **emit**, **soft**, **wall** and **organic** of the selected material; pick its colour with the square and the hue slider, or type a hex value. The **url** and **shader** rows are off: `/mat url-on` and `/mat shader-on` show them, `/mat url-off` and `/mat shader-off` hide them again (the browser keeps it). A swatch with a dashed ring is a material the pointer sees through (**O**).
 
 ## Groups and joints (mechanics)
 
-- A **group** is handled like one object. **Ctrl+G** groups what is selected with **B** (objects and other groups: groups nest). From then on the cross on any part of it means the whole group: a selection shows **one box**, a thin purple line (a **B** / **B B** selection of many things too: one box round all of it), **G** grabs it, **G G** places it, **R** and **S** turn and size it, **Ctrl+D** copies it (the copy is a group of its own), **Shift+X** deletes it, **T** targets it, **Shift+M** (or **M** in the store) takes it as the model to put down. One **U** takes any of these back.
+- A **group** is handled like one object. **Ctrl+G** groups what is selected with **B** (objects and other groups: groups nest). From then on the cross on any part of it means the whole group: a selection shows **one box**, a thin purple line (a **B** / **B B** selection of many things too: one box round all of it), **G** grabs it, **G G** places it, **R** and **S** turn and size it, **Ctrl+D** copies it (the copy is a group of its own), **Shift+X** deletes it, **T** targets it, **Shift+M** takes it as the model to put down. One **U** takes any of these back.
 - **Q** (or a double click) on a group **goes inside** it: there its parts are on their own (a part that is a group is still one thing: Q again goes deeper, Q on a plain part edits it), the rest of the scene fades and the pointer goes through it, and what you make there belongs to the group. **Esc** (or a double click beside the group) comes out, one level at a time.
 - **Ctrl+Shift+G** breaks the selection's groups (or the group under the cross) up, one level: the groups inside stay groups. Groups are named group-1, group-2, …; the AI can name them over MCP, where a group's name works like an object's. They are saved with the scene (`group` is the path of the groups an object is in: `room/table`).
 - **G** on a group moves it whole without selecting it (no selection box, and the next G, R, S are not taken over).
@@ -119,6 +148,3 @@ A material with an `url` (the palette's url field; the built-in `monitor` has on
 
 **Scene screen.** Put the address of a 3Draft scene file (`.3draft` or `.json`, relative to the page or `https://…`) in the url field instead of a page, and the face plays that scene: the material gets `scene` instead of `url`. In the WebGPU / WebGL2 view the scene is drawn into a picture on the GPU and that picture is put on the face, so it is part of the 3D view: what stands in front hides it, and it shows in VR. The scene is lit, without edge lines, framed whole and turns slowly round its middle like A / D on a target (freeze stops it). A wide face shows the middle band of the picture. In the SVG view it falls back to an iframe screen (the viewer itself as a player, `?show=<scene file>`). Not interactive yet. spi3der's **Station screen** example plays the WU-3463 station on a monitor.
 
-## Two views: build and store
-
-**7** or the **store** switch (VIEW group, second row) opens the store as a second 3D view on the left, a third of the width (the build keeps two thirds); 7 again closes it. They are two separate engines, each with its own objects, undo steps and camera. The keys go to the view the pointer is over (a teal frame marks it). The *store* holds loose objects (timber stock: lath, board, plank, beam, plywood). In the store, **target** an object (**T**) and press **M**: it becomes the model of **M** in the build. Move the pointer over the build and **M** puts a copy of that model down at the cross, every time (the brush chip names it; click the chip to go back to the plain prism). Or press **G G** on an object in the store: a copy of it floats in the build under the pointer, a click sticks it to a surface (place mode, see G G above), Enter keeps it.

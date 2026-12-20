@@ -56,6 +56,8 @@ The saw became the **blade**, and it works outside the edit mode: see [the HUD](
 
 **Mirror:** M mirrors at once across **−X** (X, Y or Z then puts it on that axis, - on the other side): the selected faces (and lines) get a mirrored copy across a plane square to that axis, starting at the edge of the selection on that side (a magenta square shows it). What reaches over the plane is cut off there first, so the two halves meet at the plane without overlapping. Move the pointer to shift the plane, or type a shift in metres. **Enter** welds what meets: points that land on points become one, faces back to back on the plane go, a face and its mirror lying flat across the plane join into one; the line under the picture says whether it closed. What does not close is left for you to edit (F fills a hole). **Esc** cancels. (M no longer shoots a prism in edit mode)
 
+**Merge:** **Shift+M** makes the picked points one point (with lines or faces picked: their points). If the cursor is near a point, they all go onto it (that point is kept, picked or not); otherwise they meet at their middle. Faces that fold into a line go, lines that fold into a point go, and the materials of the edges and points follow (the kept point's own wins). The merged point stays picked; **U** undoes it.
+
 ### F
 
 **Fill:** the selected points (or the points of the selected lines) become one new face, wound to face away from the object, in the material of a neighbouring face. Closes a hole; a concave outline (L, V) is followed along its lines, not ordered by angle
@@ -125,3 +127,9 @@ Leave: the figure goes back as it was
 Flying, targeting and the view switches work as usual; freeze (;) holds the walk. Keys that would change the figure (Q, G, M, O, U, Shift+X) wait until you leave. A kept pose is a new shape: posing it again reads a new skeleton off it, which works while the arms still hang and the feet are still the lowest points. If the object is not a figure, a note says what is missing. The **Betterman** example is made for this.
 
 On a touch screen: with `/hud` on, the edit mode has a tool column and the 1 2 3 / X Y Z row; an armed tool (G R S E, bevel, loop cut) is done by a drag on the view. See [Flying: the HUD](flying.md).
+
+**Materials by drag:** a square of the material list (the panel, P, or the HUD's column) can be dragged onto the model: let go over a face and that face gets the material (an organic one goes onto its edges and corners); in Q, over a point or a line, just that point or line gets it. The last square of the panel's list, **+**, adds a new material (a copy of the current one).
+
+**The tags (■ mat):** in Q the **■ mat** button (on the edit line; on the HUD beside 1 2 3) shows a small square of the material beside every edge and point that has one. A tag can be dragged onto anything else (it carries its material), and a click on it picks that edge or point and opens **,** for it (its thickness). The button again hides them.
+
+**Organic in Q:** the organic body stays in sight while you edit its skeleton, see-through, and the pointer does not feel it: only the thin model's points, lines and faces are picked. The body is worked out in the background (a worker), so a big one does not stop the program; until it is ready the last one is shown.
