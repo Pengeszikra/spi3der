@@ -14,7 +14,7 @@
         gap: 6px; padding: 0; max-width: calc(100vw - 36px);
         box-sizing: border-box; border: 0; border-radius: 0;
         background: transparent; color: #fff; box-shadow: none;
-        font: 600 clamp(16px, 2.5vw, 28px)/1.25 'DM Mono', monospace;
+        font: 600 clamp(16px, 2.5vw, 28px)/1.25 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
         letter-spacing: .02em; white-space: nowrap;
         opacity: 0; visibility: hidden; transition: opacity .16s ease, transform .16s ease, visibility .16s;
         pointer-events: none !important; user-select: none !important; -webkit-user-select: none !important;
@@ -23,7 +23,6 @@
       #tutorialKeycast.visible { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
       #tutorialKeycast .tutorial-key { padding: 2px 7px; border-radius: 5px; border: 1px solid #ffffff60;
         background: #ffffff12; box-shadow: 0 2px 0 #ffffff35; }
-      #tutorialKeyToggle.on { color: #fff; background: #16756c; border-color: #49cdbb; }
       @media (prefers-reduced-motion: reduce) {
         #tutorialKeycast { transition: none; }
       }
@@ -33,9 +32,7 @@
     tutorialOverlay.id = 'tutorialKeycast';
     tutorialOverlay.setAttribute('aria-hidden', 'true');
     document.body.append(tutorialOverlay);
-    // Use spi3der's existing SYS panel: icon-only, not a newly invented toolbar.
-    const tutorialButton = document.getElementById('tutorialKeyToggle');
-    if (!tutorialButton) return;
+    // Switched by the /keycast command (globalThis.spiderKeycast): no button of its own.
     let tutorialEnabled = false;
     let tutorialHideTimer = null;
     const tutorialHeld = new Set();
@@ -76,12 +73,10 @@
     };
     const setTutorial = (enabled) => {
       tutorialEnabled = Boolean(enabled);
-      tutorialButton.classList.toggle('on', tutorialEnabled);
-      tutorialButton.setAttribute('aria-pressed', String(tutorialEnabled));
-        if (!tutorialEnabled) tutorialOff();
+      if (!tutorialEnabled) tutorialOff();
       try { localStorage.setItem('spi3der.tutorial', tutorialEnabled ? '1' : '0'); } catch {}
     };
-    tutorialButton.addEventListener('click', () => setTutorial(!tutorialEnabled));
+    globalThis.spiderKeycast = { set: setTutorial, get: () => tutorialEnabled };
     try { setTutorial(localStorage.getItem('spi3der.tutorial') === '1'); }
     catch { setTutorial(false); }
     window.addEventListener('keydown', (event) => {
