@@ -1,6 +1,6 @@
 {
   "name": "spi3der",
-  "version": "26.12.22012",
+  "version": "26.12.22013",
   "description": "Browser-native 3D scene building, WebXR and ViRtuSH, based on 3Draft",
   "brand": {
     "repo": "Pengeszikra/spi3der",
@@ -46,7 +46,6 @@
     "transfer": "node scripts/transfer.mjs",
     "brand": "node scripts/transfer.mjs --brand",
     "test:import": "node tests/import.mjs && node tests/import-mcp.mjs && node tests/import-ui.mjs",
-    "test:vv-browser": "node tests/vv-browser.mjs",
     "build:organic": "node scripts/build-organic.mjs"
   },
   "files": [
