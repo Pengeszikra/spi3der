@@ -198,10 +198,7 @@ The package name is `spi3der`, with a CLI that hosts the app locally. The projec
 
 ```sh
 npm run release -- --dry-run   # preview next date-based version, no changes
-npm run release               # bump package.json, then npm publish
-git add package.json
-git commit -m "Release spi3der"
-git push
+npm run release               # pull, run every test, bump, npm publish, then commit the version and push it
 ```
 
 Run `npm run release` instead of `npm publish`: direct publishing is guarded against accidentally reusing an existing version. The bump happens **before** npm constructs the tarball; npm's `prepublishOnly` hook runs too late to change the version npm has already chosen. Publication still requires your npm authentication and is not automatically triggered by a GitHub push. The project is licensed under MIT (see LICENSE).
